@@ -1,0 +1,28 @@
+# Tools
+.tools/
+
+# Gradle & Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.hprof
+*.apk
+*.aab
+
+# IDE & Editor
+.idea/
+*.iml
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.env
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
