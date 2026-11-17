@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import math
 import random
 from datetime import datetime
