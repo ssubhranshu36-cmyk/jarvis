@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full w-full overflow-hidden bg-[#02070d]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S. // HOLOGRAPHIC HUD INTERFACE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --cyan-bright: #00f3ff;
+      --cyan-glow: rgba(0, 243, 255, 0.45);
+      --cyan-deep: #007799;
+      --teal-neon: #0df;
+      --hud-dark: #020810;
+    }
+
+    body {
+      font-family: 'Share Tech Mono', monospace;
+      user-select: none;
+      background-color: #01060b;
+      background-image: 
+        radial-gradient(circle at 50% 50%, #031826 0%, #020d17 35%, #01070d 70%, #000306 100%),
+        radial-gradient(circle at 20% 15%, rgba(0, 240, 255, 0.05) 0%, transparent 40%),
+        radial-gradient(circle at 80% 85%, rgba(0, 240, 255, 0.04) 0%, transparent 40%);
+    }
+
+    /* Holographic bloom and glows */
+    .glow-cyan {
+      filter: drop-shadow(0 0 4px #00f3ff) drop-shadow(0 0 12px rgba(0, 243, 255, 0.6));
+    }
+    .glow-cyan-sm {
+      filter: drop-shadow(0 0 2px #00f3ff) drop-shadow(0 0 5px rgba(0, 243, 255, 0.4));
+    }
+    .text-glow {
+      text-shadow: 0 0 6px #00f3ff, 0 0 14px rgba(0, 243, 255, 0.5);
+    }
+    .hud-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Keyframe Rotations with varying velocities & directions */
+    @keyframes spinCW {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinCCW {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes pulseCore {
+      0%, 100% { transform: scale(1); opacity: 0.85; filter: drop-shadow(0 0 8px #00f3ff); }
+      50% { transform: scale(1.12); opacity: 1; filter: drop-shadow(0 0 20px #00f3ff) drop-shadow(0 0 35px #00e1ff); }
+    }
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(1000%); }
+    }
+    @keyframes beamSweep {
+      0%, 100% { opacity: 0.22; transform: scale(1) rotate(0deg); }
+      50% { opacity: 0.45; transform: scale(1.05) rotate(1deg); }
+    }
+    @keyframes energyTravel {
+      0% { stroke-dashoffset: 800; }
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes blinkQuick {
+      0%, 45%, 55%, 100% { opacity: 0.8; }
+      50% { opacity: 0.2; }
+    }
+
+    .rot-cw-slow { animation: spinCW 120s linear infinite; transform-origin: center; }
+    .rot-cw-mid { animation: spinCW 64s linear infinite; transform-origin: center; }
+    .rot-cw-fast { animation: spinCW 26s linear infinite; transform-origin: center; }
+    .rot-ccw-slow { animation: spinCCW 95s linear infinite; transform-origin: center; }
+    .rot-ccw-mid { animation: spinCCW 48s linear infinite; transform-origin: center; }
+    .rot-ccw-fast { animation: spinCCW 20s linear infinite; transform-origin: center; }
+    .pulse-core { animation: pulseCore 3.5s ease-in-out infinite; transform-origin: center; }
+    .blink-item { animation: blinkQuick 4s infinite; }
+
+    /* Scanline overlay effect */
+    .crt-scanlines {
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Custom Scrollbar & Selection */
+    ::selection {
+      background: #00f3ff;
+      color: #01070d;
+    }
+
+    /* Waveform canvas */
+    #waveformCanvas {
+      filter: drop-shadow(0 0 8px #00f3ff);
+    }
+  </style>
+</head>
+
+<body class="relative h-screen w-screen overflow-hidden text-[#00f3ff] flex items-center justify-center m-0 p-0">
+
+  <!-- Ambient CRT / Grid Scanlines -->
+  <div class="crt-scanlines absolute inset-0 z-20 pointer-events-none opacity-40"></div>
+
+  <!-- Ambient Grid & Technical Vignette -->
+  <div class="absolute inset-0 pointer-events-none z-10 opacity-25 bg-[radial-gradient(#00f3ff_1px,transparent_1px)] [background-size:36px_36px]"></div>
+
+  <!-- Volumetric Diagonal Corner Light Beams (matching reference) -->
+  <div class="absolute inset-0 pointer-events-none z-15 overflow-hidden">
+    <!-- Top Left Beam -->
+    <div class="absolute -top-32 -left-32 w-[600px] h-[600px] bg-gradient-to-br from-cyan-400/25 via-cyan-500/5 to-transparent rotate-12 blur-2xl animate-[beamSweep_8s_ease-in-out_infinite]"></div>
+    <!-- Top Right Beam -->
+    <div class="absolute -top-32 -right-32 w-[600px] h-[600px] bg-gradient-to-bl from-cyan-400/25 via-cyan-500/5 to-transparent -rotate-12 blur-2xl animate-[beamSweep_9s_ease-in-out_infinite_1s]"></div>
+    <!-- Bottom Left Beam -->
+    <div class="absolute -bottom-32 -left-32 w-[550px] h-[550px] bg-gradient-to-tr from-cyan-400/20 via-teal-500/5 to-transparent -rotate-12 blur-2xl animate-[beamSweep_7s_ease-in-out_infinite_0.5s]"></div>
+    <!-- Bottom Right Beam -->
+    <div class="absolute -bottom-32 -right-32 w-[550px] h-[550px] bg-gradient-to-tl from-cyan-400/20 via-teal-500/5 to-transparent rotate-12 blur-2xl animate-[beamSweep_10s_ease-in-out_infinite_1.5s]"></div>
+  </div>
+
+  <!-- Particle Background Layer -->
+  <canvas id="particlesCanvas" class="absolute inset-0 z-10 pointer-events-none w-full h-full"></canvas>
+
+  <!-- Technical Telemetry Corners & Peripheral Data (Subtle & Authentic to Reference) -->
+  <div class="absolute top-6 left-8 z-30 pointer-events-none text-[10px] tracking-[0.2em] text-cyan-400/70 space-y-1">
+    <div class="flex items-center space-x-2">
+      <span class="inline-block w-2 h-2 bg-cyan-400 animate-ping rounded-full"></span>
+      <span class="hud-orbitron text-xs font-bold text-cyan-300">J.A.R.V.I.S. // MK-VII</span>
+      <span class="text-[9px] px-1.5 py-0.5 border border-cyan-500/40 text-cyan-300 bg-cyan-950/40 rounded">ONLINE</span>
+    </div>
+    <div class="text-cyan-500/60 text-[9px] font-mono">SYS_LOC: 34.0049°N, 118.8093°W // PT_MALIBU</div>
+    <div class="text-cyan-400/70 text-[9px]">CORE_SYNC: <span id="coreSyncVal" class="text-cyan-300">99.984%</span> [NOMINAL]</div>
+    <div class="text-cyan-500/50 text-[9px]">RECOGNITION_MATRIX: ACTIVE_V8.2</div>
+  </div>
+
+  <div class="absolute top-6 right-8 z-30 pointer-events-none text-right text-[10px] tracking-[0.2em] text-cyan-400/70 space-y-1">
+    <div class="hud-orbitron text-xs font-bold text-cyan-300" id="hudClock">00:00:00.00 UTC</div>
+    <div class="text-cyan-500/60 text-[9px]">DIAGNOSTIC_FRAME: 60.0 FPS</div>
+    <div class="text-cyan-400/70 text-[9px]">HOLOGRAPHIC_HUD_LAYER: 16-DCON</div>
+    <div class="text-cyan-500/50 text-[9px]">BANDWIDTH: 412.8 TB/S // SECURE</div>
+  </div>
+
+  <div class="absolute bottom-6 left-8 z-30 pointer-events-none text-[9px] tracking-[0.2em] text-cyan-500/60 space-y-1">
+    <div>RADIAL_TOLERANCE: 0.00014 µm</div>
+    <div>OPTICAL_PHASE: COHERENT_QUANTUM</div>
+    <div class="flex items-center gap-1.5 text-cyan-400/80">
+      <span class="inline-block w-1.5 h-1.5 bg-cyan-400 rounded-sm"></span>
+      <span>STATE:</span> <span id="telemetryState" class="hud-orbitron font-semibold text-cyan-200">IDLE</span>
+    </div>
+  </div>
+
+  <div class="absolute bottom-6 right-8 z-30 pointer-events-none text-right text-[9px] tracking-[0.2em] text-cyan-500/60 space-y-1">
+    <div>SYNAPSE_LOAD: <span id="synapseVal" class="text-cyan-300">14.2%</span></div>
+    <div>AUDIO_BUS: WEB_SPEECH_RECEPTIVE</div>
+    <div>PROTOCOLS: TARK_OVERRIDE_ENABLED</div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MAIN FULL-SCREEN HOLOGRAPHIC HUD CIRCULAR INTERFACE SVG   -->
+  <!-- Occupies 85-95% viewport, infinite procedural concentric -->
+  <!-- ======================================================== -->
+  <div class="relative z-20 w-[92vmin] h-[92vmin] max-w-[1000px] max-h-[1000px] flex items-center justify-center">
+
+    <svg id="hudSvg" viewBox="0 0 1000 1000" class="w-full h-full overflow-visible drop-shadow-[0_0_20px_rgba(0,243,255,0.25)]">
+      <defs>
+        <!-- Filter for HUD Bloom -->
+        <filter id="hologramGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3.5" result="blur1" />
+          <feGaussianBlur stdDeviation="9" result="blur2" />
+          <feMerge>
+            <feMergeNode in="blur2" />
+            <feMergeNode in="blur1" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Strong Core Glow -->
+        <filter id="coreGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" result="blur" />
+          <feGaussianBlur stdDeviation="18" result="intense" />
+          <feMerge>
+            <feMergeNode in="intense" />
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Gradients -->
+        <radialGradient id="centerOrbGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+          <stop offset="25%" stop-color="#00f3ff" stop-opacity="0.95" />
+          <stop offset="60%" stop-color="#007799" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="#021422" stop-opacity="0" />
+        </radialGradient>
+
+        <linearGradient id="beamGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#00f3ff" stop-opacity="0.8" />
+          <stop offset="100%" stop-color="#005577" stop-opacity="0.1" />
+        </linearGradient>
+
+        <!-- Dynamic Circular Markers Pattern -->
+        <pattern id="dotPattern" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="0.8" fill="#00f3ff" opacity="0.4" />
+        </pattern>
+      </defs>
+
+      <!-- BASE AMBIENT CIRCULAR GLOW BEHIND HUD -->
+      <circle cx="500" cy="500" r="460" fill="none" stroke="#00f3ff" stroke-width="0.75" opacity="0.15" stroke-dasharray="2 10" />
+      <circle cx="500" cy="500" r="480" fill="none" stroke="#00f3ff" stroke-width="0.5" opacity="0.1" />
+
+      <!-- ============================================== -->
+      <!-- LAYER 1: OUTER PERIMETER CALIBRATION RINGS    -->
+      <!-- ============================================== -->
+      <g id="layerOuter" class="rot-cw-slow">
+        <!-- 4 Major Quadrant Tick Arcs -->
+        <circle cx="500" cy="500" r="450" fill="none" stroke="#00f3ff" stroke-width="1.8" opacity="0.65" stroke-dasharray="140 85 40 85 140 85 40 85" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="442" fill="none" stroke="#00f3ff" stroke-width="0.8" opacity="0.4" stroke-dasharray="4 6" />
+        <circle cx="500" cy="500" r="435" fill="none" stroke="#00f3ff" stroke-width="1" opacity="0.3" stroke-dasharray="500 20 200 40" />
+
+        <!-- Segmented Tick Blocks -->
+        <g stroke="#00f3ff" opacity="0.75" stroke-width="1.5">
+          <!-- 12 Cardinal and Intercardinal Major Blocks -->
+          <line x1="500" y1="46" x2="500" y2="64" />
+          <line x1="500" y1="954" x2="500" y2="936" />
+          <line x1="46" y1="500" x2="64" y2="500" />
+          <line x1="954" y1="500" x2="936" y2="500" />
+          <line x1="178" y1="178" x2="192" y2="192" />
+          <line x1="822" y1="178" x2="808" y2="192" />
+          <line x1="178" y1="822" x2="192" y2="808" />
+          <line x1="822" y1="822" x2="808" y2="808" />
+        </g>
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 2: COUNTER-ROTATING RADIAL GRADUATION    -->
+      <!-- ============================================== -->
+      <g id="layerRadialTicks" class="rot-ccw-slow">
+        <!-- Dense radial ticks generated in 360 degrees -->
+        <circle cx="500" cy="500" r="418" fill="none" stroke="#00f3ff" stroke-width="4" opacity="0.5" stroke-dasharray="1.5 5.75" />
+        <circle cx="500" cy="500" r="405" fill="none" stroke="#0df" stroke-width="1" opacity="0.6" stroke-dasharray="60 15 15 15 60 45" />
+        <circle cx="500" cy="500" r="396" fill="none" stroke="#0099bb" stroke-width="0.75" opacity="0.5" />
+        
+        <!-- Peripheral Technical Micro-text on HUD Ring -->
+        <text font-family="'Share Tech Mono'" font-size="6.5" fill="#00f3ff" opacity="0.7" letter-spacing="3" text-anchor="middle">
+          <textPath href="#textPathRing1" startOffset="10%">MARK-VII // SYSTEM CALIBRATION ACTIVE</textPath>
+          <textPath href="#textPathRing1" startOffset="60%">QUANTUM SYNERGY 104.28 // VECTOR COMPLETED</textPath>
+        </text>
+        <path id="textPathRing1" d="M 500,500 m -400,0 a 400,400 0 1,1 800,0 a 400,400 0 1,1 -800,0" fill="none" />
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 3: MECHANICAL SEGMENTED GEAR-LIKE ARCS   -->
+      <!-- ============================================== -->
+      <g id="layerMechanical" class="rot-cw-mid">
+        <!-- Heavy segmented track -->
+        <circle cx="500" cy="500" r="375" fill="none" stroke="#00f3ff" stroke-width="8" opacity="0.35" stroke-dasharray="35 15 8 10 120 25 15 8" />
+        <circle cx="500" cy="500" r="375" fill="none" stroke="#00f3ff" stroke-width="2.5" opacity="0.9" stroke-dasharray="120 230" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="360" fill="none" stroke="#00d5ff" stroke-width="1.2" opacity="0.55" stroke-dasharray="8 6 18 10" />
+
+        <!-- Radial spoke nodes -->
+        <g stroke="#00f3ff" opacity="0.6" stroke-width="1.2">
+          <line x1="500" y1="140" x2="500" y2="165" />
+          <line x1="500" y1="835" x2="500" y2="860" />
+          <line x1="140" y1="500" x2="165" y2="500" />
+          <line x1="835" y1="500" x2="860" y2="500" />
+          <circle cx="500" cy="138" r="2.5" fill="#00f3ff" />
+          <circle cx="500" cy="862" r="2.5" fill="#00f3ff" />
+          <circle cx="138" cy="500" r="2.5" fill="#00f3ff" />
+          <circle cx="862" cy="500" r="2.5" fill="#00f3ff" />
+        </g>
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 4: FAST INNER ENCODED DATA RINGS         -->
+      <!-- ============================================== -->
+      <g id="layerDataRing" class="rot-ccw-mid">
+        <circle cx="500" cy="500" r="330" fill="none" stroke="#00f3ff" stroke-width="2" opacity="0.75" stroke-dasharray="180 30 80 40 40 20" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="322" fill="none" stroke="#007799" stroke-width="0.8" opacity="0.5" />
+        <circle cx="500" cy="500" r="312" fill="none" stroke="#00f3ff" stroke-width="3" opacity="0.45" stroke-dasharray="2 7" />
+
+        <!-- Hexagon cluster brackets on ring -->
+        <g fill="none" stroke="#00f3ff" stroke-width="1" opacity="0.8">
+          <polygon points="500,185 508,190 508,200 500,205 492,200 492,190" />
+          <polygon points="500,795 508,800 508,810 500,815 492,810 492,800" />
+          <polygon points="185,500 190,508 200,508 205,500 200,492 190,492" />
+          <polygon points="795,500 800,508 810,508 815,500 810,492 800,492" />
+        </g>
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 5: CIRCUITRY BUS & CONNECTING INTERFACES -->
+      <!-- ============================================== -->
+      <g id="layerCircuits" opacity="0.7">
+        <!-- Connecting Circuit-like angled lines radiating to peripheral sensors -->
+        <path d="M 500,220 L 500,260 L 540,300 L 590,300" fill="none" stroke="#00f3ff" stroke-width="1.2" opacity="0.6" />
+        <circle cx="590" cy="300" r="2.5" fill="#00f3ff" class="blink-item" />
+
+        <path d="M 500,780 L 500,740 L 460,700 L 410,700" fill="none" stroke="#00f3ff" stroke-width="1.2" opacity="0.6" />
+        <circle cx="410" cy="700" r="2.5" fill="#00f3ff" class="blink-item" />
+
+        <path d="M 220,500 L 260,500 L 300,460 L 300,410" fill="none" stroke="#00f3ff" stroke-width="1.2" opacity="0.6" />
+        <circle cx="300" cy="410" r="2.5" fill="#00f3ff" class="blink-item" />
+
+        <path d="M 780,500 L 740,500 L 700,540 L 700,590" fill="none" stroke="#00f3ff" stroke-width="1.2" opacity="0.6" />
+        <circle cx="700" cy="590" r="2.5" fill="#00f3ff" class="blink-item" />
+
+        <!-- Traveling bright energy pulses on circles -->
+        <circle cx="500" cy="500" r="280" fill="none" stroke="#00f3ff" stroke-width="2.5" opacity="0.85" stroke-dasharray="30 400" stroke-linecap="round" class="rot-cw-fast" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="280" fill="none" stroke="#00f3ff" stroke-width="0.75" opacity="0.3" />
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 6: INNER PRECISION HUD DIALS & COMPASS   -->
+      <!-- ============================================== -->
+      <g id="layerInnerDials" class="rot-cw-mid">
+        <circle cx="500" cy="500" r="245" fill="none" stroke="#00f3ff" stroke-width="1" opacity="0.4" stroke-dasharray="5 5" />
+        <circle cx="500" cy="500" r="235" fill="none" stroke="#00f3ff" stroke-width="3" opacity="0.8" stroke-dasharray="45 25 15 25" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="222" fill="none" stroke="#0088aa" stroke-width="0.75" opacity="0.6" />
+
+        <!-- Small radial indicator ticks -->
+        <circle cx="500" cy="500" r="212" fill="none" stroke="#00f3ff" stroke-width="3" opacity="0.6" stroke-dasharray="1 7" />
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 7: RAPID COUNTER-RING & CORE APERTURE    -->
+      <!-- ============================================== -->
+      <g id="layerAperture" class="rot-ccw-fast">
+        <!-- Segmented Iris / Aperture blades -->
+        <circle cx="500" cy="500" r="185" fill="none" stroke="#00f3ff" stroke-width="4.5" opacity="0.85" stroke-dasharray="60 35" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="172" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity="0.5" stroke-dasharray="8 4 2 4" />
+        <circle cx="500" cy="500" r="158" fill="none" stroke="#00f3ff" stroke-width="2" opacity="0.7" stroke-dasharray="25 10 50 15" />
+        
+        <!-- 8 Aperture Lines -->
+        <g stroke="#00f3ff" stroke-width="1" opacity="0.5">
+          <line x1="500" y1="335" x2="500" y2="350" />
+          <line x1="500" y1="650" x2="500" y2="665" />
+          <line x1="335" y1="500" x2="350" y2="500" />
+          <line x1="650" y1="500" x2="665" y2="500" />
+        </g>
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 8: DENSE INNER TARGETING GEOMETRY        -->
+      <!-- ============================================== -->
+      <g id="layerTargeting" class="rot-cw-slow">
+        <circle cx="500" cy="500" r="132" fill="none" stroke="#00f3ff" stroke-width="1.5" opacity="0.85" stroke-dasharray="70 20 15 20" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="120" fill="none" stroke="#007799" stroke-width="0.8" opacity="0.5" />
+        <circle cx="500" cy="500" r="108" fill="none" stroke="#00f3ff" stroke-width="2.5" opacity="0.75" stroke-dasharray="15 8" />
+        
+        <!-- Precision crosshair needles -->
+        <line x1="500" y1="380" x2="500" y2="425" stroke="#00f3ff" stroke-width="1" opacity="0.75" />
+        <line x1="500" y1="575" x2="500" y2="620" stroke="#00f3ff" stroke-width="1" opacity="0.75" />
+        <line x1="380" y1="500" x2="425" y2="500" stroke="#00f3ff" stroke-width="1" opacity="0.75" />
+        <line x1="575" y1="500" x2="620" y2="500" stroke="#00f3ff" stroke-width="1" opacity="0.75" />
+      </g>
+
+      <!-- ============================================== -->
+      <!-- LAYER 9: ULTRA-INNER VOICE RESPONSIVE CORE     -->
+      <!-- ============================================== -->
+      <g id="voiceCoreGroup">
+        <!-- Sub-ring holding audio wave visuals -->
+        <circle id="coreBaseRing" cx="500" cy="500" r="88" fill="#01101d" fill-opacity="0.5" stroke="#00f3ff" stroke-width="2" opacity="0.9" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="76" fill="none" stroke="#00f3ff" stroke-width="0.8" opacity="0.5" stroke-dasharray="4 4" />
+        <circle cx="500" cy="500" r="64" fill="none" stroke="#00d5ff" stroke-width="1.5" opacity="0.75" stroke-dasharray="30 15 8 15" class="rot-ccw-fast" />
+
+        <!-- Concentric Radial Fine Gauge Inside Core -->
+        <circle cx="500" cy="500" r="48" fill="none" stroke="#00f3ff" stroke-width="1.8" opacity="0.85" filter="url(#hologramGlow)" />
+        <circle cx="500" cy="500" r="36" fill="none" stroke="#007799" stroke-width="0.8" opacity="0.6" />
+        <circle cx="500" cy="500" r="24" fill="none" stroke="#00f3ff" stroke-width="1.5" opacity="0.8" stroke-dasharray="6 4" class="rot-cw-fast" />
+
+        <!-- Tiny Luminous Central Focal Point & Pulse -->
+        <circle id="pulseCoreHalo" cx="500" cy="500" r="14" fill="url(#centerOrbGrad)" class="pulse-core" filter="url(#coreGlow)" />
+        <circle id="focalPointDot" cx="500" cy="500" r="4.5" fill="#ffffff" filter="url(#coreGlow)" />
+      </g>
+
+      <!-- Radial Target Coordinates & Micro-Callouts Inside Central Ring (Authentic) -->
+      <g id="microCallouts" font-family="'Share Tech Mono'" font-size="7" fill="#00f3ff" opacity="0.7" letter-spacing="1">
+        <text x="500" y="475" text-anchor="middle" font-size="6" fill="#00f3ff">SYS.AI // J.A.R.V.I.S.</text>
+        <text x="500" y="533" text-anchor="middle" font-size="6" fill="#00f3ff" id="coreSubStatus">STANDBY</text>
+      </g>
+    </svg>
+
+    <!-- Overlay Voice Waveform Canvas (Rendered directly in the inner core circle) -->
+    <canvas id="waveformCanvas" width="220" height="220" class="absolute pointer-events-none rounded-full z-25"></canvas>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MINIMAL TRANSPARENT VOICE CONTROL INTERACTION PANEL      -->
+  <!-- Positioned at bottom center, borderless & integrated      -->
+  <!-- ======================================================== -->
+  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-lg flex flex-col items-center">
+    
+    <!-- State Status & Speech Feedback Terminal -->
+    <div id="statusContainer" class="w-full text-center mb-2 px-4 py-2 bg-gradient-to-r from-transparent via-[#011422]/80 to-transparent border-y border-cyan-500/30 backdrop-blur-sm transition-all duration-300">
+      <div id="voiceStatusBadge" class="inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-cyan-950/60 border border-cyan-400/40 text-cyan-300 text-glow">
+        <span id="statusPulseDot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+        <span id="voiceStatusText">JARVIS: READY // AWAITING COMMAND</span>
+      </div>
+
+      <!-- Live Speech Transcription / JARVIS Response Display -->
+      <div id="transcriptDisplay" class="min-h-[22px] text-xs tracking-wider text-cyan-200 font-mono transition-all duration-200">
+        "Say 'JARVIS', click the arc reactor microphone, or select a command below."
+      </div>
+    </div>
+
+    <!-- Voice Control Center & Fallback Input -->
+    <div class="flex items-center gap-3 w-full justify-center">
+      
+      <!-- Microphone Activation Button (Arc Reactor Styled Mini Hologram) -->
+      <button id="micBtn" class="group relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-b from-[#021c2e] to-[#010e18] border border-cyan-400/60 hover:border-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.35)] hover:shadow-[0_0_25px_rgba(0,243,255,0.7)] transition-all duration-300 active:scale-95">
+        <!-- Rotating Micro Reticle around button -->
+        <div class="absolute inset-0.5 rounded-full border border-dashed border-cyan-400/40 group-hover:rotate-180 transition-transform duration-1000"></div>
+        <div class="absolute -inset-1 rounded-full border border-cyan-500/20 animate-ping pointer-events-none group-hover:border-cyan-400/50"></div>
+        
+        <!-- Microphone Icon -->
+        <svg id="micIcon" class="w-6 h-6 text-cyan-300 drop-shadow-[0_0_8px_#00f3ff] transition-transform group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z" />
+        </svg>
+
+        <!-- Listening Wave effect -->
+        <div id="listeningRipple" class="hidden absolute -inset-2 rounded-full border border-cyan-400 animate-ping"></div>
+      </button>
+
+      <!-- Transparent Text Fallback Input Bar -->
+      <div class="relative flex-1 max-w-xs">
+        <input 
+          id="textCommandInput" 
+          type="text" 
+          placeholder="ENTER DIRECTIVE (e.g. 'run diagnostics', 'shields to 100%')..." 
+          class="w-full bg-[#011422]/70 border border-cyan-500/40 focus:border-cyan-300 focus:shadow-[0_0_14px_rgba(0,243,255,0.5)] rounded-md px-3 py-2 text-xs text-cyan-200 placeholder-cyan-600/60 font-mono outline-none transition-all tracking-wider"
+        />
+        <button id="sendBtn" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 text-[10px] uppercase font-bold text-cyan-300 bg-cyan-950/70 hover:bg-cyan-800/80 border border-cyan-400/40 rounded transition-all hover:shadow-[0_0_8px_#00f3ff]">
+          TRANSMIT
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Directive Shortcuts (Voice Simulator) -->
+    <div class="flex flex-wrap justify-center gap-2 mt-2.5">
+      <button class="preset-btn px-2 py-0.5 text-[9px] tracking-widest text-cyan-400/80 hover:text-cyan-200 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/30 rounded transition-all">
+        "DIAGNOSTIC SCAN"
+      </button>
+      <button class="preset-btn px-2 py-0.5 text-[9px] tracking-widest text-cyan-400/80 hover:text-cyan-200 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/30 rounded transition-all">
+        "CALIBRATE HUD"
+      </button>
+      <button class="preset-btn px-2 py-0.5 text-[9px] tracking-widest text-cyan-400/80 hover:text-cyan-200 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/30 rounded transition-all">
+        "POWER PROTOCOL"
+      </button>
+      <button class="preset-btn px-2 py-0.5 text-[9px] tracking-widest text-cyan-400/80 hover:text-cyan-200 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/30 rounded transition-all">
+        "FULL TELEMETRY"
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- AUDIO / VOICE LOGIC & PROCEDURAL PARTICLE SYSTEM          -->
+  <!-- ======================================================== -->
+  <script>
+    // --- HUD Clock ---
+    function updateClock() {
+      const now = new Date();
+      const h = String(now.getUTCHours()).padStart(2, '0');
+      const m = String(now.getUTCMinutes()).padStart(2, '0');
+      const s = String(now.getUTCSeconds()).padStart(2, '0');
+      const ms = String(Math.floor(now.getUTCMilliseconds() / 10)).padStart(2, '0');
+      const clockEl = document.getElementById('hudClock');
+      if (clockEl) {
+        clockEl.textContent = `${h}:${m}:${s}.${ms} UTC`;
+      }
+      requestAnimationFrame(updateClock);
+    }
+    requestAnimationFrame(updateClock);
+
+    // --- Floating Cyan Background Particles (Matching Reference) ---
+    const pCanvas = document.getElementById('particlesCanvas');
+    const pCtx = pCanvas.getContext('2d');
+    let width = pCanvas.width = window.innerWidth;
+    let height = pCanvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = pCanvas.width = window.innerWidth;
+      height = pCanvas.height = window.innerHeight;
+    });
+
+    const particles = [];
+    const PARTICLE_COUNT = 75;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 1.6 + 0.4,
+        speedX: (Math.random() - 0.5) * 0.45,
+        speedY: (Math.random() - 0.5) * 0.45,
+        alpha: Math.random() * 0.6 + 0.2,
+        pulseSpeed: 0.02 + Math.random() * 0.03
+      });
+    }
+
+    function renderParticles() {
+      pCtx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.speedX;
+        p.y += p.speedY;
+
+        if (p.x < 0) p.x = width;
+        if (p.x > width) p.x = 0;
+        if (p.y < 0) p.y = height;
+        if (p.y > height) p.y = 0;
+
+        p.alpha += Math.sin(Date.now() * p.pulseSpeed * 0.05) * 0.01;
+        const clampedAlpha = Math.max(0.1, Math.min(0.85, p.alpha));
+
+        pCtx.beginPath();
+        pCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        pCtx.fillStyle = `rgba(0, 243, 255, ${clampedAlpha})`;
+        pCtx.shadowBlur = 8;
+        pCtx.shadowColor = '#00f3ff';
+        pCtx.fill();
+      }
+      requestAnimationFrame(renderParticles);
+    }
+    requestAnimationFrame(renderParticles);
+
+    // --- State Machine: IDLE, LISTENING, PROCESSING, SPEAKING, EXECUTING, SUCCESS ---
+    const STATE = {
+      IDLE: 'IDLE',
+      LISTENING: 'LISTENING',
+      PROCESSING: 'PROCESSING',
+      SPEAKING: 'SPEAKING',
+      EXECUTING: 'EXECUTING',
+      SUCCESS: 'SUCCESS'
+    };
+
+    let currentState = STATE.IDLE;
+    const voiceStatusText = document.getElementById('voiceStatusText');
+    const voiceStatusBadge = document.getElementById('voiceStatusBadge');
+    const transcriptDisplay = document.getElementById('transcriptDisplay');
+    const telemetryState = document.getElementById('telemetryState');
+    const coreSubStatus = document.getElementById('coreSubStatus');
+    const micBtn = document.getElementById('micBtn');
+    const listeningRipple = document.getElementById('listeningRipple');
+    const hudSvg = document.getElementById('hudSvg');
+
+    // Ring layers for dynamic velocity modulation
+    const layerOuter = document.getElementById('layerOuter');
+    const layerRadialTicks = document.getElementById('layerRadialTicks');
+    const layerMechanical = document.getElementById('layerMechanical');
+    const layerDataRing = document.getElementById('layerDataRing');
+    const layerAperture = document.getElementById('layerAperture');
+    const pulseCoreHalo = document.getElementById('pulseCoreHalo');
+
+    function setState(newState, message = '') {
+      currentState = newState;
+      telemetryState.textContent = newState;
+      coreSubStatus.textContent = newState;
+
+      switch (newState) {
+        case STATE.IDLE:
+          voiceStatusText.textContent = 'JARVIS: STANDBY // READY';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-cyan-950/60 border border-cyan-400/40 text-cyan-300 text-glow';
+          listeningRipple.classList.add('hidden');
+          hudSvg.style.filter = 'drop-shadow(0 0 20px rgba(0,243,255,0.25))';
+          setRotationSpeeds(120, 95, 64, 48, 20);
+          break;
+
+        case STATE.LISTENING:
+          voiceStatusText.textContent = 'JARVIS: LISTENING...';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-cyan-900/80 border border-cyan-300 text-white text-glow shadow-[0_0_15px_#00f3ff]';
+          listeningRipple.classList.remove('hidden');
+          hudSvg.style.filter = 'drop-shadow(0 0 35px rgba(0,243,255,0.65))';
+          setRotationSpeeds(60, 45, 30, 24, 12);
+          if (message) transcriptDisplay.textContent = message;
+          break;
+
+        case STATE.PROCESSING:
+          voiceStatusText.textContent = 'JARVIS: ANALYZING DIRECTIVE...';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-teal-950/80 border border-teal-300 text-teal-200 text-glow shadow-[0_0_20px_#00f3ff]';
+          listeningRipple.classList.add('hidden');
+          hudSvg.style.filter = 'drop-shadow(0 0 45px rgba(0,255,230,0.8))';
+          setRotationSpeeds(25, 20, 15, 12, 6);
+          if (message) transcriptDisplay.textContent = message;
+          break;
+
+        case STATE.SPEAKING:
+          voiceStatusText.textContent = 'JARVIS: TRANSMITTING RESPONSE...';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-cyan-950/90 border border-cyan-200 text-white text-glow shadow-[0_0_25px_#00f3ff]';
+          listeningRipple.classList.add('hidden');
+          hudSvg.style.filter = 'drop-shadow(0 0 30px rgba(0,243,255,0.5))';
+          setRotationSpeeds(70, 55, 35, 28, 14);
+          if (message) transcriptDisplay.textContent = message;
+          break;
+
+        case STATE.EXECUTING:
+          voiceStatusText.textContent = 'JARVIS: ENGAGING PROTOCOLS...';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-blue-950/90 border border-cyan-400 text-cyan-200 text-glow';
+          setRotationSpeeds(35, 28, 18, 14, 8);
+          if (message) transcriptDisplay.textContent = message;
+          break;
+
+        case STATE.SUCCESS:
+          voiceStatusText.textContent = 'JARVIS: DIRECTIVE ACCOMPLISHED';
+          voiceStatusBadge.className = 'inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase bg-emerald-950/80 border border-cyan-300 text-cyan-100 text-glow shadow-[0_0_30px_#00f3ff]';
+          hudSvg.style.filter = 'drop-shadow(0 0 50px rgba(0,243,255,0.9))';
+          if (message) transcriptDisplay.textContent = message;
+          setTimeout(() => setState(STATE.IDLE), 2800);
+          break;
+      }
+    }
+
+    function setRotationSpeeds(s1, s2, s3, s4, s5) {
+      if (layerOuter) layerOuter.style.animationDuration = `${s1}s`;
+      if (layerRadialTicks) layerRadialTicks.style.animationDuration = `${s2}s`;
+      if (layerMechanical) layerMechanical.style.animationDuration = `${s3}s`;
+      if (layerDataRing) layerDataRing.style.animationDuration = `${s4}s`;
+      if (layerAperture) layerAperture.style.animationDuration = `${s5}s`;
+    }
+
+    // --- Waveform Rendering Engine inside Inner Core ---
+    const waveCanvas = document.getElementById('waveformCanvas');
+    const waveCtx = waveCanvas.getContext('2d');
+    let wavePhase = 0;
+
+    function drawWaveform() {
+      waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+      const cx = waveCanvas.width / 2;
+      const cy = waveCanvas.height / 2;
+      const baseRadius = 54;
+
+      wavePhase += 0.05;
+
+      let amplitude = 2;
+      let wavePoints = 48;
+
+      if (currentState === STATE.LISTENING) {
+        amplitude = 9 + Math.sin(wavePhase * 3) * 4;
+      } else if (currentState === STATE.PROCESSING) {
+        amplitude = 6 + Math.cos(wavePhase * 6) * 3;
+      } else if (currentState === STATE.SPEAKING) {
+        amplitude = 11 + Math.sin(wavePhase * 4.5) * 6;
+      } else if (currentState === STATE.EXECUTING) {
+        amplitude = 8;
+      }
+
+      // Draw dynamic radial audio wave
+      waveCtx.beginPath();
+      for (let i = 0; i <= wavePoints; i++) {
+        const theta = (i / wavePoints) * Math.PI * 2;
+        const offset = Math.sin(theta * 8 + wavePhase) * amplitude;
+        const r = baseRadius + offset;
+        const x = cx + Math.cos(theta) * r;
+        const y = cy + Math.sin(theta) * r;
+
+        if (i === 0) waveCtx.moveTo(x, y);
+        else waveCtx.lineTo(x, y);
+      }
+      waveCtx.closePath();
+      waveCtx.strokeStyle = '#00f3ff';
+      waveCtx.lineWidth = 1.6;
+      waveCtx.shadowColor = '#00f3ff';
+      waveCtx.shadowBlur = 10;
+      waveCtx.stroke();
+
+      // Mirror inner counter-wave
+      if (currentState === STATE.LISTENING || currentState === STATE.SPEAKING) {
+        waveCtx.beginPath();
+        for (let i = 0; i <= wavePoints; i++) {
+          const theta = (i / wavePoints) * Math.PI * 2;
+          const offset = Math.cos(theta * 10 - wavePhase * 1.5) * (amplitude * 0.7);
+          const r = (baseRadius - 16) + offset;
+          const x = cx + Math.cos(theta) * r;
+          const y = cy + Math.sin(theta) * r;
+
+          if (i === 0) waveCtx.moveTo(x, y);
+          else waveCtx.lineTo(x, y);
+        }
+        waveCtx.closePath();
+        waveCtx.strokeStyle = 'rgba(0, 243, 255, 0.7)';
+        waveCtx.lineWidth = 1.2;
+        waveCtx.stroke();
+      }
+
+      requestAnimationFrame(drawWaveform);
+    }
+    requestAnimationFrame(drawWaveform);
+
+    // --- Synthetic JARVIS Speech Synthesizer ---
+    function speakJARVIS(text, onComplete) {
+      setState(STATE.SPEAKING, `"${text}"`);
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.05;
+        utterance.pitch = 0.95;
+
+        // Try selecting a refined British / tech voice if available
+        const voices = window.speechSynthesis.getVoices();
+        const britishVoice = voices.find(v => v.lang.includes('en-GB') || v.name.includes('UK') || v.name.includes('Daniel') || v.name.includes('Oliver'));
+        if (britishVoice) utterance.voice = britishVoice;
+
+        utterance.onend = () => {
+          if (onComplete) onComplete();
+          else setState(STATE.SUCCESS, `"${text}"`);
+        };
+        utterance.onerror = () => {
+          setTimeout(() => {
+            if (onComplete) onComplete();
+            else setState(STATE.SUCCESS, `"${text}"`);
+          }, 2400);
+        };
+        window.speechSynthesis.speak(utterance);
+      } else {
+        setTimeout(() => {
+          if (onComplete) onComplete();
+          else setState(STATE.SUCCESS, `"${text}"`);
+        }, 2500);
+      }
+    }
+
+    // --- Intelligent Command Parser ---
+    function executeCommand(input) {
+      const cmd = input.trim().toLowerCase();
+      setState(STATE.PROCESSING, `PROCESSING: "${input}"`);
+
+      setTimeout(() => {
+        if (cmd.includes('diagnostic') || cmd.includes('scan')) {
+          setState(STATE.EXECUTING, 'RUNNING SYSTEM DIAGNOSTICS ACROSS CONCENTRIC NODES...');
+          document.getElementById('synapseVal').textContent = '78.4%';
+          setTimeout(() => {
+            document.getElementById('synapseVal').textContent = '14.2%';
+            speakJARVIS('Diagnostics nominal, sir. All holographic rings calibrated to zero point zero one percent tolerance.');
+          }, 1500);
+        } 
+        else if (cmd.includes('hud') || cmd.includes('calibrate')) {
+          setState(STATE.EXECUTING, 'RE-CALIBRATING OPTICAL POLARIZATION...');
+          setTimeout(() => {
+            speakJARVIS('HUD realignment complete. Projection optics operating at maximum luminous efficiency.');
+          }, 1200);
+        }
+        else if (cmd.includes('power') || cmd.includes('protocol') || cmd.includes('shields')) {
+          setState(STATE.EXECUTING, 'RE-ROUTING ARC REACTOR FLUX...');
+          document.getElementById('coreSyncVal').textContent = '100.0%';
+          setTimeout(() => {
+            speakJARVIS('Power protocols engaged. Auxiliary arcs synchronized with the central core.');
+          }, 1400);
+        }
+        else if (cmd.includes('telemetry') || cmd.includes('status')) {
+          speakJARVIS('Full telemetry active. Global positioning locked, neural latency is under two milliseconds.');
+        }
+        else {
+          speakJARVIS(`Understood, sir. Executing command directive for: ${input}.`);
+        }
+      }, 1000);
+    }
+
+    // --- Web Speech API Recognition Integration ---
+    let recognition = null;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        setState(STATE.LISTENING, "Listening... speak now.");
+      };
+
+      recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          transcript += event.results[i][0].transcript;
+        }
+        transcriptDisplay.textContent = `"${transcript}"`;
+
+        if (event.results[0].isFinal) {
+          executeCommand(transcript);
+        }
+      };
+
+      recognition.onerror = (e) => {
+        setState(STATE.IDLE);
+        transcriptDisplay.textContent = `Speech detection note: ${e.error || 'Check microphone permission.'}`;
+      };
+
+      recognition.onend = () => {
+        if (currentState === STATE.LISTENING) {
+          setState(STATE.IDLE);
+        }
+      };
+    }
+
+    // Microphone Button Click Event
+    micBtn.addEventListener('click', () => {
+      if (currentState === STATE.LISTENING) {
+        if (recognition) recognition.stop();
+        setState(STATE.IDLE);
+      } else {
+        if (recognition) {
+          try {
+            recognition.start();
+          } catch(err) {
+            recognition.stop();
+            setState(STATE.LISTENING, "Listening...");
+          }
+        } else {
+          // Fallback simulation if browser blocks speech API
+          setState(STATE.LISTENING, "Listening (simulated)... 'Run system diagnostics'");
+          setTimeout(() => {
+            executeCommand("Run full system diagnostic");
+          }, 2600);
+        }
+      }
+    });
+
+    // Manual Direct Input Handlers
+    const textInput = document.getElementById('textCommandInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    sendBtn.addEventListener('click', () => {
+      if (textInput.value.trim()) {
+        executeCommand(textInput.value);
+        textInput.value = '';
+      }
+    });
+
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && textInput.value.trim()) {
+        executeCommand(textInput.value);
+        textInput.value = '';
+      }
+    });
+
+    // Preset Command Buttons
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = btn.textContent.replace(/["']/g, '').trim();
+        executeCommand(text);
+      });
+    });
+
+    // Subtle Core Interactive Mouse Reactivity (Parallax on Holographic rings)
+    window.addEventListener('mousemove', (e) => {
+      const offsetX = (e.clientX - window.innerWidth / 2) * 0.015;
+      const offsetY = (e.clientY - window.innerHeight / 2) * 0.015;
+      hudSvg.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    });
+  </script>
+</body>
+</html>
