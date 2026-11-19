@@ -1,29 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import NavigationBar from './components/NavigationBar';
-import HolographicHudCanvas from './components/HolographicHudCanvas';
+import StitchBackground from './components/StitchBackground';
+import StitchTelemetryCorners from './components/StitchTelemetryCorners';
+import StitchCenterHud from './components/StitchCenterHud';
+import StitchCommandPanel from './components/StitchCommandPanel';
+import StitchNavigationBar from './components/StitchNavigationBar';
+import StitchHudModal from './components/StitchHudModal';
+
 import SystemMonitorView from './components/SystemMonitorView';
 import CommandConsoleView from './components/CommandConsoleView';
 import VoiceInterfaceView from './components/VoiceInterfaceView';
 import StorageView from './components/StorageView';
-import BrainBoundaryView from './components/BrainBoundaryView';
 import DiagnosticsView from './components/DiagnosticsView';
+
 import { wsService } from './services/websocket';
 import { api } from './services/api';
-import './styles/hud.css';
+
+import './styles/stitch.css';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('hud');
-  const [nightMode, setNightMode] = useState(false);
-  const [hudState, setHudState] = useState('STANDBY');
+  const [hudState, setHudState] = useState('IDLE');
+  const [transcript, setTranscript] = useState(
+    '"Say \'JARVIS\', click the arc reactor microphone, or select a command below."'
+  );
   const [telemetry, setTelemetry] = useState(null);
   const [isWsConnected, setIsWsConnected] = useState(false);
-  const [statusNotification, setStatusNotification] = useState('JARVIS MK-VII Web Architecture Active.');
 
   useEffect(() => {
-    // Initial fetch of system status
+    // Initial fetch of system status from backend
     api.getSystemStatus()
       .then(setTelemetry)
-      .catch((e) => console.warn('Initial telemetry failed', e));
+      .catch((e) => console.warn('Backend telemetry initial fetch note:', e));
 
     // Connect WebSocket for real-time telemetry streaming (1 Hz)
     wsService.connect();
@@ -37,7 +44,11 @@ export default function App() {
 
     const unsubEvents = wsService.subscribeEvents((payload) => {
       if (payload.type === 'VOICE_STATUS') {
-        setHudState(payload.data?.is_speaking ? 'SPEAKING' : 'STANDBY');
+        if (payload.data?.is_speaking) {
+          setHudState('SPEAKING');
+        } else if (hudState === 'SPEAKING') {
+          setHudState('IDLE');
+        }
       }
     });
 
@@ -46,108 +57,100 @@ export default function App() {
       unsubEvents();
       wsService.disconnect();
     };
-  }, []);
+  }, [hudState]);
 
+  // Core Arc Reactor click toggles state cycle
   const handleCoreClick = () => {
-    const states = ['STANDBY', 'LISTENING', 'PROCESSING', 'SPEAKING'];
+    const states = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING', 'EXECUTING', 'SUCCESS'];
     const nextIdx = (states.indexOf(hudState) + 1) % states.length;
-    setHudState(states[nextIdx]);
-    setStatusNotification(`HUD State cycled to: ${states[nextIdx]}`);
+    const nextState = states[nextIdx];
+    setHudState(nextState);
+    setTranscript(`Direct core engagement: Switched to ${nextState} protocol.`);
   };
 
-  const primaryColor = nightMode ? 'var(--jarvis-red)' : 'var(--jarvis-cyan)';
-  const brightColor = nightMode ? 'var(--jarvis-red-bright)' : 'var(--jarvis-cyan-bright)';
-
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--jarvis-void)' }}>
-      <div className="scanlines" />
+    <div className="relative w-screen h-screen overflow-hidden flex items-center justify-center select-none bg-[#01060b]">
+      {/* Ambient Visual Layers: Scanlines, Vignette, Beams, Canvas Particles */}
+      <StitchBackground />
 
-      {/* Top HUD Navigation Bar */}
-      <NavigationBar
+      {/* Top Center Navigation Bar */}
+      <StitchNavigationBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        nightMode={nightMode}
-        onToggleNightMode={() => setNightMode(!nightMode)}
         isWsConnected={isWsConnected}
       />
 
-      {/* Main Content Area */}
-      <main style={{ flex: 1, padding: '0 20px 20px', display: 'flex', flexDirection: 'column' }}>
-        {activeTab === 'hud' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', minHeight: '600px' }}>
-            {/* Holographic Canvas Centerpiece */}
-            <div style={{ flex: 1, position: 'relative', minHeight: '520px' }}>
-              <HolographicHudCanvas state={hudState} nightMode={nightMode} onCoreClick={handleCoreClick} />
+      {/* 4 Peripheral Telemetry Corners */}
+      <StitchTelemetryCorners state={hudState} telemetry={telemetry} />
 
-              {/* Central Arc Reactor Interactive Overlay */}
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: '16px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  textAlign: 'center',
-                  pointerEvents: 'auto',
-                }}
-              >
-                <div
-                  className="hud-panel"
-                  style={{
-                    padding: '8px 20px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    cursor: 'pointer',
-                  }}
-                  onClick={handleCoreClick}
-                >
-                  <span style={{ fontSize: '11px', color: 'var(--jarvis-muted)', letterSpacing: '1px' }}>CORE MATRIX:</span>
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: brightColor }}>{hudState}</span>
-                  <span style={{ fontSize: '10px', color: primaryColor }}>(TAP TO CYCLE)</span>
-                </div>
-              </div>
-            </div>
+      {/* Center Holographic SVG HUD + Overlaid Voice Waveform Canvas */}
+      <StitchCenterHud state={hudState} onCoreClick={handleCoreClick} />
 
-            {/* Quick Status Bar */}
-            <div
-              className="hud-panel"
-              style={{
-                marginTop: '12px',
-                padding: '10px 18px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--jarvis-muted)' }}>DIRECTIVE STATUS:</span>
-                <span className="mono" style={{ color: brightColor }}>{statusNotification}</span>
-              </div>
-              <div className="mono" style={{ color: 'var(--jarvis-muted)', fontSize: '11px' }}>
-                CPU: {telemetry?.cpu?.percent || 0}% | RAM: {telemetry?.memory?.percent || 0}% | PWR: {telemetry?.battery?.percent || 100}%
-              </div>
-            </div>
-          </div>
-        )}
+      {/* Bottom Voice & Directive Interaction Terminal */}
+      <StitchCommandPanel
+        state={hudState}
+        onStateChange={setHudState}
+        transcript={transcript}
+        onTranscriptChange={setTranscript}
+      />
 
-        {activeTab === 'system' && <SystemMonitorView telemetry={telemetry} nightMode={nightMode} />}
+      {/* Holographic HUD Modal for Subsystem Views */}
+      {activeTab === 'telemetry' && (
+        <StitchHudModal
+          title="SYSTEM TELEMETRY & HARDWARE MATRIX"
+          subtitle="REAL-TIME PSUTIL SENSORS // FASTAPI SSE & WEBSOCKET"
+          onClose={() => setActiveTab('hud')}
+        >
+          <SystemMonitorView telemetry={telemetry} nightMode={false} />
+        </StitchHudModal>
+      )}
 
-        {activeTab === 'commands' && (
+      {activeTab === 'commands' && (
+        <StitchHudModal
+          title="TACTICAL COMMAND DISPATCH CONSOLE"
+          subtitle="WINDOWS APPLICATION EXECUTION & AUDIT LOG"
+          onClose={() => setActiveTab('hud')}
+        >
           <CommandConsoleView
-            nightMode={nightMode}
-            onCommandExecuted={(res) => setStatusNotification(`Executed: ${res.name}`)}
+            nightMode={false}
+            onCommandExecuted={(res) => {
+              setTranscript(`Command Dispatched: ${res.name} (PID: ${res.pid || 'ACTIVE'})`);
+              setHudState('SUCCESS');
+              setTimeout(() => setHudState('IDLE'), 2500);
+            }}
           />
-        )}
+        </StitchHudModal>
+      )}
 
-        {activeTab === 'voice' && <VoiceInterfaceView nightMode={nightMode} />}
+      {activeTab === 'voice' && (
+        <StitchHudModal
+          title="AUDIO BUS & SPEECH SYNTHESIS ENGINE"
+          subtitle="DUAL-PIPELINE TTS & SPEECH RECOGNITION"
+          onClose={() => setActiveTab('hud')}
+        >
+          <VoiceInterfaceView nightMode={false} />
+        </StitchHudModal>
+      )}
 
-        {activeTab === 'storage' && <StorageView nightMode={nightMode} />}
+      {activeTab === 'storage' && (
+        <StitchHudModal
+          title="QUANTUM MEMORY & KEY-VALUE VAULT"
+          subtitle="CROSS-DEVICE SYNCHRONIZED SQLITE STORAGE"
+          onClose={() => setActiveTab('hud')}
+        >
+          <StorageView nightMode={false} />
+        </StitchHudModal>
+      )}
 
-        {activeTab === 'brain' && <BrainBoundaryView nightMode={nightMode} />}
-
-        {activeTab === 'diagnostics' && <DiagnosticsView nightMode={nightMode} />}
-      </main>
+      {activeTab === 'diagnostics' && (
+        <StitchHudModal
+          title="JARVIS MK-VII COMPONENT DIAGNOSTICS"
+          subtitle="END-TO-END SUBSYSTEM HEALTH & INTEGRATION CHECK"
+          onClose={() => setActiveTab('hud')}
+        >
+          <DiagnosticsView nightMode={false} />
+        </StitchHudModal>
+      )}
     </div>
   );
 }
