@@ -1,0 +1,165 @@
+:root {
+  --jarvis-cyan: #00e5ff;
+  --jarvis-cyan-bright: #80f0ff;
+  --jarvis-cyan-dim: rgba(0, 229, 255, 0.4);
+  --jarvis-cyan-ghost: rgba(0, 229, 255, 0.12);
+  --jarvis-cyan-glow: rgba(0, 229, 255, 0.25);
+  
+  --jarvis-red: #ff2a2a;
+  --jarvis-red-bright: #ff7070;
+  --jarvis-amber: #ffb300;
+  --jarvis-green: #00e676;
+  
+  --jarvis-void: #030712;
+  --jarvis-panel: rgba(7, 17, 32, 0.88);
+  --jarvis-card: rgba(10, 21, 38, 0.75);
+  --jarvis-border: rgba(0, 229, 255, 0.35);
+  --jarvis-text: #eceff1;
+  --jarvis-muted: #90a4ae;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--jarvis-void);
+  color: var(--jarvis-text);
+  font-family: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+code, pre, .mono {
+  font-family: 'Share Tech Mono', monospace;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(3, 7, 18, 0.8);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--jarvis-cyan-dim);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--jarvis-cyan);
+}
+
+/* Futuristic Scanline Overlay */
+.scanlines {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  );
+  background-size: 100% 4px;
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0.35;
+}
+
+/* Glowing Panels */
+.hud-panel {
+  background: var(--jarvis-panel);
+  border: 1px solid var(--jarvis-border);
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.08);
+}
+
+.hud-panel-danger {
+  border-color: rgba(255, 42, 42, 0.45);
+  box-shadow: 0 0 20px rgba(255, 42, 42, 0.08);
+}
+
+/* Glowing Buttons */
+.hud-btn {
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid var(--jarvis-cyan-dim);
+  color: var(--jarvis-cyan-bright);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-btn:hover {
+  background: rgba(0, 229, 255, 0.25);
+  border-color: var(--jarvis-cyan);
+  box-shadow: 0 0 12px var(--jarvis-cyan-glow);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.hud-btn:active {
+  transform: translateY(0);
+}
+
+.hud-btn-primary {
+  background: var(--jarvis-cyan);
+  color: var(--jarvis-void);
+  font-weight: 700;
+  border-color: var(--jarvis-cyan-bright);
+}
+
+.hud-btn-primary:hover {
+  background: var(--jarvis-cyan-bright);
+  color: #000;
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
+}
+
+/* Inputs */
+.hud-input {
+  background: rgba(3, 7, 18, 0.7);
+  border: 1px solid var(--jarvis-cyan-dim);
+  color: var(--jarvis-text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  width: 100%;
+}
+
+.hud-input:focus {
+  border-color: var(--jarvis-cyan);
+  box-shadow: 0 0 10px var(--jarvis-cyan-glow);
+}
+
+/* Corner Reticle Accents */
+.reticle-corner {
+  position: relative;
+}
+.reticle-corner::before, .reticle-corner::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--jarvis-cyan);
+  pointer-events: none;
+}
+.reticle-corner::before {
+  top: 0; left: 0;
+  border-top: 2px solid var(--jarvis-cyan);
+  border-left: 2px solid var(--jarvis-cyan);
+}
+.reticle-corner::after {
+  bottom: 0; right: 0;
+  border-bottom: 2px solid var(--jarvis-cyan);
+  border-right: 2px solid var(--jarvis-cyan);
+}

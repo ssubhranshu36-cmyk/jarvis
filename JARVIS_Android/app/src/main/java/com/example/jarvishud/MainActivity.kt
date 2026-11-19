@@ -43,6 +43,7 @@ import kotlin.math.sin
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var hudView: HudView
+    private lateinit var syncClient: JarvisAndroidSyncClient
     private var sensorManager: SensorManager? = null
     private var gyroscopeSensor: Sensor? = null
     private var speechRecognizer: SpeechRecognizer? = null
@@ -110,6 +111,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         hudView = HudView(this)
         setContentView(hudView)
 
+        // Initialize Cross-Device Backend Sync Client
+        syncClient = JarvisAndroidSyncClient(this)
+        syncClient.registerDevice()
+
         // Sensors
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         gyroscopeSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
@@ -121,6 +126,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         hudView.startAnimation()
+        syncClient.syncWithBackend()
 
         gyroscopeSensor?.let { sensor ->
             sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
@@ -339,9 +345,23 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 hudView.postInvalidate()
             }
             else -> {
-                speechStatusText = "JARVIS: DIRECTIVE ACCOMPLISHED"
-                currentState = "SUCCESS"
+                speechStatusText = "TRANSMITTING TO CORE..."
+                currentState = "PROCESSING"
                 hudView.postInvalidate()
+
+                syncClient.sendVoiceDirective(command, "primary_session", object : JarvisAndroidSyncClient.Callback<Pair<String, String>> {
+                    override fun onSuccess(result: Pair<String, String>) {
+                        speechStatusText = result.first
+                        currentState = "SUCCESS"
+                        hudView.postInvalidate()
+                    }
+
+                    override fun onError(error: String) {
+                        speechStatusText = "LOCAL FALLBACK // QUEUED"
+                        currentState = "IDLE"
+                        hudView.postInvalidate()
+                    }
+                })
             }
         }
 

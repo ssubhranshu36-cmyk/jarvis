@@ -15,12 +15,18 @@ local.properties
 *.iml
 .vscode/
 
+# Node & Frontend
+node_modules/
+dist/
+.vite/
+
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 *.env
+*.db
 
 # OS
 Thumbs.db
