@@ -4,13 +4,14 @@ import StitchTelemetryCorners from './components/StitchTelemetryCorners';
 import HolographicHud3D from './components/hologram/HolographicHud3D';
 import StitchCommandPanel from './components/StitchCommandPanel';
 import StitchNavigationBar from './components/StitchNavigationBar';
-import StitchHudModal from './components/StitchHudModal';
 
+import DashboardView from './components/views/DashboardView';
+import BrainStudioView from './components/views/BrainStudioView';
+import MemoryManagerView from './components/views/MemoryManagerView';
+import KnowledgeManagerView from './components/views/KnowledgeManagerView';
+import SettingsView from './components/views/SettingsView';
 import SystemMonitorView from './components/SystemMonitorView';
 import CommandConsoleView from './components/CommandConsoleView';
-import VoiceInterfaceView from './components/VoiceInterfaceView';
-import StorageView from './components/StorageView';
-import DiagnosticsView from './components/DiagnosticsView';
 
 import { wsService } from './services/websocket';
 import { api } from './services/api';
@@ -19,6 +20,7 @@ import './styles/stitch.css';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('hud');
+  const [nightMode, setNightMode] = useState(false);
   const [hudState, setHudState] = useState('IDLE');
   const [transcript, setTranscript] = useState(
     '"Say \'JARVIS\', click the 3D Arc Reactor, or dispatch a directive below."'
@@ -48,7 +50,6 @@ export default function App() {
       if (payload.type === 'TELEMETRY_UPDATE') {
         setTelemetry(payload.data);
         setIsWsConnected(true);
-        // If we were previously marked disconnected, return to IDLE
         setHudState((prev) => (prev === 'DISCONNECTED' ? 'IDLE' : prev));
       }
     });
@@ -119,88 +120,132 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden flex items-center justify-center select-none bg-[#01060b]">
-      {/* Ambient Visual Layers: CRT Scanlines, Grid Vignette, Volumetric Light Beams */}
+    <div className="relative w-screen h-screen overflow-hidden flex flex-col select-none bg-[#01060b]">
+      {/* Ambient Visual Layers: CRT Scanlines, Grid Vignette */}
       <StitchBackground />
 
-      {/* Top Center Navigation Bar with Framer Motion */}
-      <StitchNavigationBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        isWsConnected={isWsConnected}
-        state={hudState}
-      />
+      {/* ======================================================== */}
+      {/* 1. PRIMARY VIEW: 3D HOLOGRAPHIC HUD (Default Experience) */}
+      {/* ======================================================== */}
+      {activeTab === 'hud' && (
+        <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+          {/* Top Center Floating Navigation Bar */}
+          <div className="absolute top-6 left-1/2 -translate-x-1/2 z-40 max-w-[95%]">
+            <StitchNavigationBar
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              isWsConnected={isWsConnected}
+              state={hudState}
+            />
+          </div>
 
-      {/* 4 Peripheral Floating Telemetry Corners with Framer Motion */}
-      <StitchTelemetryCorners state={hudState} telemetry={telemetry} />
+          {/* 4 Peripheral Floating Telemetry Corners */}
+          <StitchTelemetryCorners state={hudState} telemetry={telemetry} />
 
-      {/* Centerpiece 3D WebGL Holographic HUD (Three.js / React Three Fiber) */}
-      <HolographicHud3D state={hudState} onCoreClick={handleCoreClick} />
+          {/* Centerpiece 3D WebGL Holographic HUD */}
+          <HolographicHud3D state={hudState} onCoreClick={handleCoreClick} />
 
-      {/* Bottom Floating Voice & Directive Console with Framer Motion */}
-      <StitchCommandPanel
-        state={hudState}
-        onStateChange={setHudState}
-        transcript={transcript}
-        onTranscriptChange={setTranscript}
-      />
-
-      {/* Holographic HUD Modals for Subsystems */}
-      {activeTab === 'telemetry' && (
-        <StitchHudModal
-          title="SYSTEM TELEMETRY & HARDWARE MATRIX"
-          subtitle="REAL-TIME PSUTIL SENSORS // FASTAPI SSE & WEBSOCKET"
-          onClose={() => setActiveTab('hud')}
-        >
-          <SystemMonitorView telemetry={telemetry} nightMode={false} />
-        </StitchHudModal>
-      )}
-
-      {activeTab === 'commands' && (
-        <StitchHudModal
-          title="TACTICAL COMMAND DISPATCH CONSOLE"
-          subtitle="WINDOWS APPLICATION EXECUTION & AUDIT LOG"
-          onClose={() => setActiveTab('hud')}
-        >
-          <CommandConsoleView
-            nightMode={false}
-            onCommandExecuted={(res) => {
-              setTranscript(`Command Dispatched: ${res.name} (PID: ${res.pid || 'ACTIVE'})`);
-              setHudState('EXECUTING');
-              setTimeout(() => setHudState('IDLE'), 2500);
-            }}
+          {/* Bottom Floating Voice & Directive Console */}
+          <StitchCommandPanel
+            state={hudState}
+            onStateChange={setHudState}
+            transcript={transcript}
+            onTranscriptChange={setTranscript}
           />
-        </StitchHudModal>
+        </div>
       )}
 
-      {activeTab === 'voice' && (
-        <StitchHudModal
-          title="AUDIO BUS & SPEECH SYNTHESIS ENGINE"
-          subtitle="DUAL-PIPELINE TTS & SPEECH RECOGNITION"
-          onClose={() => setActiveTab('hud')}
-        >
-          <VoiceInterfaceView nightMode={false} />
-        </StitchHudModal>
-      )}
+      {/* ======================================================== */}
+      {/* 2. DEDICATED APPLICATION SECTIONS & DASHBOARD PAGES      */}
+      {/* ======================================================== */}
+      {activeTab !== 'hud' && (
+        <div className="relative z-30 w-full h-full flex flex-col overflow-hidden">
+          {/* Sticky High-Tech Navigation Header */}
+          <header className="px-6 py-3.5 border-b border-cyan-500/30 bg-[#01101d]/90 backdrop-blur-md flex items-center justify-between gap-4 select-none flex-shrink-0 shadow-[0_0_20px_rgba(0,243,255,0.1)]">
+            <div className="flex items-center gap-3">
+              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
+              <div>
+                <span className="hud-orbitron text-xs font-bold text-cyan-200 tracking-[0.2em] text-glow">
+                  J.A.R.V.I.S. // MK-VII
+                </span>
+                <span className="ml-2 text-[10px] px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 font-mono uppercase">
+                  {activeTab.toUpperCase()}
+                </span>
+              </div>
+            </div>
 
-      {activeTab === 'storage' && (
-        <StitchHudModal
-          title="QUANTUM MEMORY & KEY-VALUE VAULT"
-          subtitle="CROSS-DEVICE SYNCHRONIZED SQLITE STORAGE"
-          onClose={() => setActiveTab('hud')}
-        >
-          <StorageView nightMode={false} />
-        </StitchHudModal>
-      )}
+            {/* Central Navigation Tabs */}
+            <div className="hidden md:block">
+              <StitchNavigationBar
+                activeTab={activeTab}
+                onSelectTab={setActiveTab}
+                isWsConnected={isWsConnected}
+                state={hudState}
+              />
+            </div>
 
-      {activeTab === 'diagnostics' && (
-        <StitchHudModal
-          title="JARVIS MK-VII COMPONENT DIAGNOSTICS"
-          subtitle="END-TO-END SUBSYSTEM HEALTH & INTEGRATION CHECK"
-          onClose={() => setActiveTab('hud')}
-        >
-          <DiagnosticsView nightMode={false} />
-        </StitchHudModal>
+            {/* Return to 3D HUD Button */}
+            <button
+              onClick={() => setActiveTab('hud')}
+              className="px-3 py-1.5 text-xs hud-orbitron font-bold uppercase tracking-wider text-cyan-200 hover:text-white bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-400/50 hover:border-cyan-300 rounded transition-all cursor-pointer shadow-[0_0_12px_rgba(0,243,255,0.3)] flex items-center gap-1.5"
+            >
+              <span>← RETURN TO 3D HUD</span>
+            </button>
+          </header>
+
+          {/* Mobile Navigation bar fallthrough */}
+          <div className="md:hidden px-4 py-2 bg-[#010e1a]/95 border-b border-cyan-500/20 overflow-x-auto flex-shrink-0">
+            <StitchNavigationBar
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              isWsConnected={isWsConnected}
+              state={hudState}
+            />
+          </div>
+
+          {/* Main Scrollable Content Area */}
+          <main className="flex-1 overflow-y-auto px-6 py-6">
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                telemetry={telemetry}
+                isWsConnected={isWsConnected}
+                onNavigate={setActiveTab}
+              />
+            )}
+
+            {activeTab === 'brain' && <BrainStudioView />}
+
+            {activeTab === 'memory' && <MemoryManagerView />}
+
+            {activeTab === 'knowledge' && <KnowledgeManagerView />}
+
+            {activeTab === 'system' && (
+              <div className="max-w-6xl mx-auto">
+                <SystemMonitorView telemetry={telemetry} nightMode={nightMode} />
+              </div>
+            )}
+
+            {activeTab === 'commands' && (
+              <div className="max-w-5xl mx-auto">
+                <CommandConsoleView
+                  nightMode={nightMode}
+                  onCommandExecuted={(res) => {
+                    setTranscript(`Executed: ${res.name}`);
+                    setHudState('EXECUTING');
+                    setTimeout(() => setHudState('IDLE'), 2000);
+                  }}
+                />
+              </div>
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsView
+                nightMode={nightMode}
+                onToggleNightMode={() => setNightMode(!nightMode)}
+              />
+            )}
+          </main>
+        </div>
       )}
     </div>
   );
