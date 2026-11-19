@@ -68,6 +68,10 @@ def get_root():
             "health": "/api/health",
             "diagnostics": "/api/diagnostics",
             "system": "/api/system/status",
+            "processes": "/api/system/processes",
+            "network": "/api/system/network",
+            "disks": "/api/system/disks",
+            "logs": "/api/system/logs",
             "commands": "/api/commands/execute",
             "voice": "/api/voice/speak",
             "storage": "/api/storage",
@@ -100,10 +104,10 @@ def get_health():
             "brain_adapter_boundary": "INITIALIZED (BOUNDARY ONLY)"
         },
         "system_telemetry": {
-            "cpu_percent": telemetry["cpu"]["percent"],
-            "memory_percent": telemetry["memory"]["percent"],
-            "battery_percent": telemetry["battery"]["percent"],
-            "os": f"{telemetry['os']['system']} {telemetry['os']['release']}"
+            "cpu_percent": telemetry.get("cpu", {}).get("percent", 0.0),
+            "memory_percent": telemetry.get("memory", {}).get("percent", 0.0),
+            "battery_percent": telemetry.get("battery", {}).get("percent", 100),
+            "os": f"{telemetry.get('os', {}).get('system', 'Windows')} {telemetry.get('os', {}).get('release', '')}".strip()
         }
     }
 
@@ -123,6 +127,32 @@ def get_diagnostics():
 @app.get("/api/system/status")
 def get_system_status():
     return system_monitor.get_telemetry_snapshot()
+
+@app.get("/api/system/processes")
+def get_system_processes(limit: int = Query(25, ge=1, le=100)):
+    return {
+        "count": limit,
+        "processes": system_monitor.get_top_processes(limit=limit)
+    }
+
+@app.get("/api/system/network")
+def get_system_network():
+    snapshot = system_monitor.get_telemetry_snapshot()
+    return {
+        "network": snapshot.get("network", {})
+    }
+
+@app.get("/api/system/disks")
+def get_system_disks():
+    return {
+        "partitions": system_monitor.get_disk_partitions_summary()
+    }
+
+@app.get("/api/system/logs")
+def get_system_logs():
+    return {
+        "logs": get_diagnostics_logs()
+    }
 
 # --- Module: Command Execution ---
 @app.post("/api/commands/execute")

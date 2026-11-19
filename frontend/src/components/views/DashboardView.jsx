@@ -142,8 +142,12 @@ export default function DashboardView({ telemetry, isWsConnected, onNavigate }) 
               <span className="text-cyan-200 font-bold">{battery.percent}% {battery.charging ? '(CHARGING)' : ''}</span>
             </div>
             <div className="flex justify-between border-b border-cyan-500/20 pb-1">
-              <span className="text-cyan-500/80">LOOPBACK SENSORS:</span>
-              <span className="text-cyan-300">127.0.0.1:8000</span>
+              <span className="text-cyan-500/80">NET THROUGHPUT:</span>
+              <span className="text-cyan-300">{telemetry?.network?.bytes_recv_mb || 0} MB RX / {telemetry?.network?.bytes_sent_mb || 0} MB TX</span>
+            </div>
+            <div className="flex justify-between border-b border-cyan-500/20 pb-1">
+              <span className="text-cyan-500/80">ACTIVE PROCESSES:</span>
+              <span className="text-cyan-200 font-bold">{telemetry?.processes?.total_count || 'SAMPLING...'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-cyan-500/80">LOCAL VAULT:</span>

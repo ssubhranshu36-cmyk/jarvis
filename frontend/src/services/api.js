@@ -19,6 +19,10 @@ export const api = {
 
   // System Monitor
   getSystemStatus: () => fetch(`${API_BASE}/system/status`).then(handleResponse),
+  getProcesses: (limit = 25) => fetch(`${API_BASE}/system/processes?limit=${limit}`).then(handleResponse),
+  getNetwork: () => fetch(`${API_BASE}/system/network`).then(handleResponse),
+  getDisks: () => fetch(`${API_BASE}/system/disks`).then(handleResponse),
+  getLogs: () => fetch(`${API_BASE}/system/logs`).then(handleResponse),
 
   // Command Execution
   executeCommand: (command, args = null) =>
