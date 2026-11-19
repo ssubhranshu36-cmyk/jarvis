@@ -11,10 +11,11 @@ from pydantic import BaseModel
 
 from backend.core.config import settings
 from backend.core.logger import logger, get_diagnostics_logs
-from backend.core.errors import register_error_handlers, JarvisBaseException
+from backend.core.errors import register_error_handlers, JarvisBaseException, SecurityViolationError
 from backend.modules.voice_service import voice_service
 from backend.modules.system_monitor import system_monitor
 from backend.modules.command_executor import command_executor
+from backend.modules.execution_engine import execution_engine
 from backend.modules.local_storage import local_storage
 from backend.adapters.brain_adapter import brain_adapter
 
@@ -41,6 +42,16 @@ app.add_middleware(
 class CommandRequest(BaseModel):
     command: str
     args: Optional[str] = None
+
+class ActionExecutionRequest(BaseModel):
+    action: Optional[str] = None
+    params: Optional[Dict[str, Any]] = None
+    directive: Optional[str] = None
+    confirmed: bool = False
+
+class ConfirmationActionRequest(BaseModel):
+    token: str
+    approved: bool
 
 class SpeakRequest(BaseModel):
     text: str
@@ -73,6 +84,10 @@ def get_root():
             "disks": "/api/system/disks",
             "logs": "/api/system/logs",
             "commands": "/api/commands/execute",
+            "execution": "/api/execution/run",
+            "execution_confirm": "/api/execution/confirm",
+            "execution_audit": "/api/execution/audit",
+            "execution_manifest": "/api/execution/manifest",
             "voice": "/api/voice/speak",
             "storage": "/api/storage",
             "brain_boundary": "/api/brain/info",
@@ -168,6 +183,57 @@ def get_commands_history(limit: int = Query(50, ge=1, le=200)):
         "history": local_storage.get_command_history(limit)
     }
 
+# --- Module: Phase 8 Local Execution Framework ---
+@app.post("/api/execution/run")
+def run_execution_endpoint(req: ActionExecutionRequest):
+    """
+    Executes an explicitly allowlisted action or validates a deterministic directive.
+    Never executes arbitrary commands or invokes AI model generation.
+    """
+    if req.directive:
+        parsed = execution_engine.parse_natural_directive(req.directive)
+        action = parsed["action"]
+        params = parsed["params"]
+    elif req.action:
+        action = req.action
+        params = req.params or {}
+    else:
+        raise SecurityViolationError("Either 'action' or 'directive' must be provided.")
+
+    return execution_engine.execute_action(
+        action=action,
+        params=params,
+        confirmed=req.confirmed,
+        client="rest_api"
+    )
+
+@app.post("/api/execution/confirm")
+def confirm_execution_endpoint(req: ConfirmationActionRequest):
+    """
+    Confirms or cancels a pending destructive operation (with 60-second TTL).
+    """
+    return execution_engine.confirm_action(req.token, req.approved)
+
+@app.get("/api/execution/audit")
+def get_execution_audit_endpoint(
+    limit: int = Query(50, ge=1, le=200),
+    action: Optional[str] = None
+):
+    """
+    Returns persistent SQLite audit records for all executions and confirmations.
+    """
+    return {
+        "count": limit,
+        "audit": local_storage.get_execution_audit(limit=limit, action=action)
+    }
+
+@app.get("/api/execution/manifest")
+def get_execution_manifest_endpoint():
+    """
+    Returns capability manifest and strict allowlist parameters.
+    """
+    return execution_engine.get_capabilities_manifest()
+
 # --- Module: Voice Services ---
 @app.post("/api/voice/speak")
 def speak_endpoint(req: SpeakRequest):
@@ -259,6 +325,22 @@ async def websocket_events(websocket: WebSocket):
                     res = command_executor.execute_command(cmd, args)
                     local_storage.log_command(cmd, res["success"], res.get("message"))
                     await websocket.send_json({"type": "COMMAND_RESULT", "data": res})
+                elif action == "EXECUTE_ACTION":
+                    act = payload.get("action")
+                    params = payload.get("params", {})
+                    directive = payload.get("directive")
+                    confirmed = payload.get("confirmed", False)
+                    if directive:
+                        parsed = execution_engine.parse_natural_directive(directive)
+                        act = parsed["action"]
+                        params = parsed["params"]
+                    exec_res = execution_engine.execute_action(act, params, confirmed=confirmed, client="websocket")
+                    await websocket.send_json({"type": "ACTION_RESULT", "data": exec_res})
+                elif action == "CONFIRM_ACTION":
+                    token = payload.get("token", "")
+                    approved = payload.get("approved", False)
+                    conf_res = execution_engine.confirm_action(token, approved)
+                    await websocket.send_json({"type": "ACTION_RESULT", "data": conf_res})
                 elif action == "SPEAK":
                     txt = payload.get("text", "")
                     res = voice_service.speak(txt)

@@ -139,7 +139,20 @@ class VoiceManager {
 
     const lower = cleanText.toLowerCase();
 
-    // Check for real Windows commands dispatch
+    // Check if directive matches Phase 8 execution framework allowlist (e.g. "open notepad", "run ipconfig")
+    try {
+      const execRes = await api.executeAction({ directive: cleanText });
+      if (execRes.success) {
+        this.setState(VOICE_STATE.EXECUTING);
+        this.speak(execRes.message || `Directive executed, sir.`);
+        setTimeout(() => this.setState(VOICE_STATE.IDLE), 2500);
+        return;
+      }
+    } catch (_) {
+      // If not an allowlisted execution directive, fall through to boundary
+    }
+
+    // Check for real Windows commands dispatch fallback
     if (lower.includes('calc') || lower.includes('calculator')) {
       this.setState(VOICE_STATE.RESPONDING);
       api.executeCommand('calculator', 'system_app')

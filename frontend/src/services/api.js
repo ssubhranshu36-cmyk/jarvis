@@ -35,6 +35,29 @@ export const api = {
   getCommandHistory: (limit = 30) =>
     fetch(`${API_BASE}/commands/history?limit=${limit}`).then(handleResponse),
 
+  // Phase 8: Local Execution Framework
+  executeAction: ({ action, params, directive, confirmed = false }) =>
+    fetch(`${API_BASE}/execution/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, params, directive, confirmed }),
+    }).then(handleResponse),
+
+  confirmAction: (token, approved = true) =>
+    fetch(`${API_BASE}/execution/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, approved }),
+    }).then(handleResponse),
+
+  getExecutionAudit: (limit = 50, action = null) => {
+    const query = action ? `?limit=${limit}&action=${encodeURIComponent(action)}` : `?limit=${limit}`;
+    return fetch(`${API_BASE}/execution/audit${query}`).then(handleResponse);
+  },
+
+  getExecutionManifest: () =>
+    fetch(`${API_BASE}/execution/manifest`).then(handleResponse),
+
   // Voice Services
   speak: (text, rate = 175, volume = 100) =>
     fetch(`${API_BASE}/voice/speak`, {

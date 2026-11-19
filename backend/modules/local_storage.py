@@ -55,6 +55,22 @@ class LocalStorage:
             )
             """)
 
+            # Phase 8: Execution Engine Audit Trail
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS execution_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                requires_confirmation INTEGER NOT NULL DEFAULT 0,
+                confirmed INTEGER NOT NULL DEFAULT 0,
+                execution_time_ms REAL NOT NULL DEFAULT 0.0,
+                details TEXT,
+                client TEXT DEFAULT 'local'
+            )
+            """)
+
             conn.commit()
             conn.close()
             logger.info(f"Local storage database initialized at {self.db_path}")
@@ -141,5 +157,63 @@ class LocalStorage:
             return [dict(r) for r in rows]
         except Exception as e:
             raise StorageError(f"Failed to fetch command history: {str(e)}")
+
+    def log_execution(
+        self,
+        action: str,
+        target: str,
+        success: bool,
+        requires_confirmation: bool = False,
+        confirmed: bool = False,
+        execution_time_ms: float = 0.0,
+        details: Optional[str] = None,
+        client: str = "local"
+    ):
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor()
+            now = datetime.utcnow().isoformat() + "Z"
+            cursor.execute("""
+            INSERT INTO execution_audit_log (
+                timestamp, action, target, success, requires_confirmation, confirmed, execution_time_ms, details, client
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                now,
+                action,
+                target,
+                1 if success else 0,
+                1 if requires_confirmation else 0,
+                1 if confirmed else 0,
+                execution_time_ms,
+                details or "",
+                client
+            ))
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            logger.error(f"Failed to log execution audit: {e}")
+
+    def get_execution_audit(self, limit: int = 50, action: Optional[str] = None) -> List[Dict[str, Any]]:
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor()
+            if action:
+                cursor.execute("""
+                SELECT id, timestamp, action, target, success, requires_confirmation, confirmed, execution_time_ms, details, client
+                FROM execution_audit_log
+                WHERE action = ?
+                ORDER BY id DESC LIMIT ?
+                """, (action, limit))
+            else:
+                cursor.execute("""
+                SELECT id, timestamp, action, target, success, requires_confirmation, confirmed, execution_time_ms, details, client
+                FROM execution_audit_log
+                ORDER BY id DESC LIMIT ?
+                """, (limit,))
+            rows = cursor.fetchall()
+            conn.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            raise StorageError(f"Failed to fetch execution audit log: {str(e)}")
 
 local_storage = LocalStorage()

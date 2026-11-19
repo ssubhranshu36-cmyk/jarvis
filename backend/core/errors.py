@@ -14,6 +14,20 @@ class CommandExecutionError(JarvisBaseException):
     def __init__(self, message: str, details: dict = None):
         super().__init__(message, code="COMMAND_EXECUTION_ERROR", details=details)
 
+class SecurityViolationError(JarvisBaseException):
+    def __init__(self, message: str, details: dict = None):
+        super().__init__(message, code="SECURITY_VIOLATION", details=details)
+
+class AccessDeniedPathError(JarvisBaseException):
+    def __init__(self, message: str, details: dict = None):
+        super().__init__(message, code="ACCESS_DENIED_PATH", details=details)
+
+class ConfirmationRequiredError(JarvisBaseException):
+    def __init__(self, message: str, token: str, details: dict = None):
+        details = details or {}
+        details["confirmation_token"] = token
+        super().__init__(message, code="CONFIRMATION_REQUIRED", details=details)
+
 class StorageError(JarvisBaseException):
     def __init__(self, message: str, details: dict = None):
         super().__init__(message, code="STORAGE_ERROR", details=details)
