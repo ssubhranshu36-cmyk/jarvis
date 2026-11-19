@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import StitchBackground from './components/StitchBackground';
 import StitchTelemetryCorners from './components/StitchTelemetryCorners';
-import StitchCenterHud from './components/StitchCenterHud';
+import HolographicHud3D from './components/hologram/HolographicHud3D';
 import StitchCommandPanel from './components/StitchCommandPanel';
 import StitchNavigationBar from './components/StitchNavigationBar';
 import StitchHudModal from './components/StitchHudModal';
@@ -21,7 +21,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('hud');
   const [hudState, setHudState] = useState('IDLE');
   const [transcript, setTranscript] = useState(
-    '"Say \'JARVIS\', click the arc reactor microphone, or select a command below."'
+    '"Say \'JARVIS\', click the 3D Arc Reactor, or dispatch a directive below."'
   );
   const [telemetry, setTelemetry] = useState(null);
   const [isWsConnected, setIsWsConnected] = useState(false);
@@ -29,8 +29,17 @@ export default function App() {
   useEffect(() => {
     // Initial fetch of system status from backend
     api.getSystemStatus()
-      .then(setTelemetry)
-      .catch((e) => console.warn('Backend telemetry initial fetch note:', e));
+      .then((data) => {
+        setTelemetry(data);
+        setIsWsConnected(true);
+      })
+      .catch((e) => {
+        console.warn('Backend telemetry initial fetch note:', e);
+        setHudState('DISCONNECTED');
+        setTranscript(
+          'PLATFORM NOTICE: Backend link offline or brain boundary disconnected.'
+        );
+      });
 
     // Connect WebSocket for real-time telemetry streaming (1 Hz)
     wsService.connect();
@@ -39,6 +48,8 @@ export default function App() {
       if (payload.type === 'TELEMETRY_UPDATE') {
         setTelemetry(payload.data);
         setIsWsConnected(true);
+        // If we were previously marked disconnected, return to IDLE
+        setHudState((prev) => (prev === 'DISCONNECTED' ? 'IDLE' : prev));
       }
     });
 
@@ -46,8 +57,8 @@ export default function App() {
       if (payload.type === 'VOICE_STATUS') {
         if (payload.data?.is_speaking) {
           setHudState('SPEAKING');
-        } else if (hudState === 'SPEAKING') {
-          setHudState('IDLE');
+        } else {
+          setHudState((prev) => (prev === 'SPEAKING' ? 'IDLE' : prev));
         }
       }
     });
@@ -57,36 +68,76 @@ export default function App() {
       unsubEvents();
       wsService.disconnect();
     };
-  }, [hudState]);
+  }, []);
 
-  // Core Arc Reactor click toggles state cycle
+  // Arc Reactor core click cycles through all real platform states
   const handleCoreClick = () => {
-    const states = ['IDLE', 'LISTENING', 'PROCESSING', 'SPEAKING', 'EXECUTING', 'SUCCESS'];
+    const states = [
+      'IDLE',
+      'LISTENING',
+      'PROCESSING',
+      'RESPONDING',
+      'SPEAKING',
+      'EXECUTING',
+      'ERROR',
+      'DISCONNECTED',
+    ];
     const nextIdx = (states.indexOf(hudState) + 1) % states.length;
     const nextState = states[nextIdx];
     setHudState(nextState);
-    setTranscript(`Direct core engagement: Switched to ${nextState} protocol.`);
+
+    switch (nextState) {
+      case 'IDLE':
+        setTranscript('Core state: IDLE // System standing by.');
+        break;
+      case 'LISTENING':
+        setTranscript('Core state: LISTENING // Acoustic sensor array receptive.');
+        break;
+      case 'PROCESSING':
+        setTranscript('Core state: PROCESSING // Quantum neural matrix analyzing...');
+        break;
+      case 'RESPONDING':
+        setTranscript('Core state: RESPONDING // Synthesizing response telemetry.');
+        break;
+      case 'SPEAKING':
+        setTranscript('Core state: SPEAKING // Outbound voice frequency bus active.');
+        break;
+      case 'EXECUTING':
+        setTranscript('Core state: EXECUTING // High-priority process protocol engaged.');
+        break;
+      case 'ERROR':
+        setTranscript('Core state: ERROR // Diagnostic fault detected in subsystem.');
+        break;
+      case 'DISCONNECTED':
+        setTranscript(
+          'Core state: DISCONNECTED // Brain adapter is an empty boundary only.'
+        );
+        break;
+      default:
+        break;
+    }
   };
 
   return (
     <div className="relative w-screen h-screen overflow-hidden flex items-center justify-center select-none bg-[#01060b]">
-      {/* Ambient Visual Layers: Scanlines, Vignette, Beams, Canvas Particles */}
+      {/* Ambient Visual Layers: CRT Scanlines, Grid Vignette, Volumetric Light Beams */}
       <StitchBackground />
 
-      {/* Top Center Navigation Bar */}
+      {/* Top Center Navigation Bar with Framer Motion */}
       <StitchNavigationBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         isWsConnected={isWsConnected}
+        state={hudState}
       />
 
-      {/* 4 Peripheral Telemetry Corners */}
+      {/* 4 Peripheral Floating Telemetry Corners with Framer Motion */}
       <StitchTelemetryCorners state={hudState} telemetry={telemetry} />
 
-      {/* Center Holographic SVG HUD + Overlaid Voice Waveform Canvas */}
-      <StitchCenterHud state={hudState} onCoreClick={handleCoreClick} />
+      {/* Centerpiece 3D WebGL Holographic HUD (Three.js / React Three Fiber) */}
+      <HolographicHud3D state={hudState} onCoreClick={handleCoreClick} />
 
-      {/* Bottom Voice & Directive Interaction Terminal */}
+      {/* Bottom Floating Voice & Directive Console with Framer Motion */}
       <StitchCommandPanel
         state={hudState}
         onStateChange={setHudState}
@@ -94,7 +145,7 @@ export default function App() {
         onTranscriptChange={setTranscript}
       />
 
-      {/* Holographic HUD Modal for Subsystem Views */}
+      {/* Holographic HUD Modals for Subsystems */}
       {activeTab === 'telemetry' && (
         <StitchHudModal
           title="SYSTEM TELEMETRY & HARDWARE MATRIX"
@@ -115,7 +166,7 @@ export default function App() {
             nightMode={false}
             onCommandExecuted={(res) => {
               setTranscript(`Command Dispatched: ${res.name} (PID: ${res.pid || 'ACTIVE'})`);
-              setHudState('SUCCESS');
+              setHudState('EXECUTING');
               setTimeout(() => setHudState('IDLE'), 2500);
             }}
           />

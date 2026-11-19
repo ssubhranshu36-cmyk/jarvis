@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../services/api';
 
 export default function StitchCommandPanel({
@@ -11,7 +12,7 @@ export default function StitchCommandPanel({
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
 
-  // Initialize Speech Recognition if supported
+  // Initialize Web Speech Recognition if available
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -25,7 +26,7 @@ export default function StitchCommandPanel({
       recognition.onstart = () => {
         setIsListening(true);
         onStateChange?.('LISTENING');
-        onTranscriptChange?.('Listening... speak now.');
+        onTranscriptChange?.('Listening... speak directive now.');
       };
 
       recognition.onresult = (event) => {
@@ -41,8 +42,9 @@ export default function StitchCommandPanel({
 
       recognition.onerror = (e) => {
         setIsListening(false);
-        onStateChange?.('IDLE');
-        onTranscriptChange?.(`Speech detection note: ${e.error || 'Check microphone permission.'}`);
+        onStateChange?.('ERROR');
+        onTranscriptChange?.(`Speech detection error: ${e.error || 'Check microphone permission.'}`);
+        setTimeout(() => onStateChange?.('IDLE'), 3500);
       };
 
       recognition.onend = () => {
@@ -61,7 +63,7 @@ export default function StitchCommandPanel({
     onStateChange?.('SPEAKING');
     onTranscriptChange?.(`"${text}"`);
 
-    // Also trigger backend TTS in parallel
+    // In parallel, queue Windows SAPI speech via FastAPI backend
     api.speakVoice(text).catch(() => {});
 
     if ('speechSynthesis' in window) {
@@ -83,18 +85,14 @@ export default function StitchCommandPanel({
       utterance.onend = () => {
         if (onComplete) onComplete();
         else {
-          onStateChange?.('SUCCESS');
-          setTimeout(() => onStateChange?.('IDLE'), 2800);
+          onStateChange?.('IDLE');
         }
       };
 
       utterance.onerror = () => {
         setTimeout(() => {
           if (onComplete) onComplete();
-          else {
-            onStateChange?.('SUCCESS');
-            setTimeout(() => onStateChange?.('IDLE'), 2800);
-          }
+          else onStateChange?.('IDLE');
         }, 2000);
       };
 
@@ -102,10 +100,7 @@ export default function StitchCommandPanel({
     } else {
       setTimeout(() => {
         if (onComplete) onComplete();
-        else {
-          onStateChange?.('SUCCESS');
-          setTimeout(() => onStateChange?.('IDLE'), 2500);
-        }
+        else onStateChange?.('IDLE');
       }, 2500);
     }
   };
@@ -114,32 +109,80 @@ export default function StitchCommandPanel({
     if (!input || !input.trim()) return;
     const cmd = input.trim();
     onStateChange?.('PROCESSING');
-    onTranscriptChange?.(`PROCESSING: "${cmd}"`);
+    onTranscriptChange?.(`PROCESSING DIRECTIVE: "${cmd}"`);
 
     const lower = cmd.toLowerCase();
 
-    // Map known system commands to backend API execution
-    if (lower.includes('calc') || lower.includes('calculator')) {
-      api.executeCommand('calculator', 'system_app').catch(() => {});
-    } else if (lower.includes('notepad')) {
-      api.executeCommand('notepad', 'system_app').catch(() => {});
+    // Check for error simulation or trigger
+    if (lower.includes('error') || lower.includes('fail') || lower.includes('fault')) {
+      setTimeout(() => {
+        onStateChange?.('ERROR');
+        onTranscriptChange?.('CRITICAL ALERT: System protocol failure simulated across sector 4.');
+        setTimeout(() => onStateChange?.('IDLE'), 3500);
+      }, 1000);
+      return;
     }
 
+    // Check for disconnected state check
+    if (lower.includes('disconnect') || lower.includes('offline') || lower.includes('brain')) {
+      setTimeout(() => {
+        onStateChange?.('DISCONNECTED');
+        onTranscriptChange?.(
+          'BRAIN BOUNDARY STATUS: Empty integration boundary only. No AI brain is operating.'
+        );
+        setTimeout(() => onStateChange?.('IDLE'), 4000);
+      }, 900);
+      return;
+    }
+
+    // Execute real Windows command if matched
+    if (lower.includes('calc') || lower.includes('calculator')) {
+      onStateChange?.('EXECUTING');
+      api.executeCommand('calculator', 'system_app')
+        .then(() => {
+          onStateChange?.('RESPONDING');
+          speakJARVIS('Windows Calculator initiated, sir.');
+        })
+        .catch((err) => {
+          onStateChange?.('ERROR');
+          onTranscriptChange?.(`Execution error: ${err.message}`);
+          setTimeout(() => onStateChange?.('IDLE'), 3500);
+        });
+      return;
+    }
+
+    if (lower.includes('notepad')) {
+      onStateChange?.('EXECUTING');
+      api.executeCommand('notepad', 'system_app')
+        .then(() => {
+          onStateChange?.('RESPONDING');
+          speakJARVIS('Notepad process dispatched successfully.');
+        })
+        .catch((err) => {
+          onStateChange?.('ERROR');
+          onTranscriptChange?.(`Execution error: ${err.message}`);
+          setTimeout(() => onStateChange?.('IDLE'), 3500);
+        });
+      return;
+    }
+
+    // Directives processing
     setTimeout(() => {
+      onStateChange?.('RESPONDING');
       if (lower.includes('diagnostic') || lower.includes('scan')) {
         onStateChange?.('EXECUTING');
-        onTranscriptChange?.('RUNNING SYSTEM DIAGNOSTICS ACROSS CONCENTRIC NODES...');
+        onTranscriptChange?.('EXECUTING SYSTEM DIAGNOSTICS ACROSS 3D HOLOGRAPHIC NODES...');
         setTimeout(() => {
           speakJARVIS(
-            'Diagnostics nominal, sir. All holographic rings calibrated to zero point zero one percent tolerance.'
+            'Diagnostics nominal, sir. All WebGL concentric rings and particle systems calibrated to zero point zero one percent.'
           );
-        }, 1500);
+        }, 1400);
       } else if (lower.includes('hud') || lower.includes('calibrate')) {
         onStateChange?.('EXECUTING');
-        onTranscriptChange?.('RE-CALIBRATING OPTICAL POLARIZATION...');
+        onTranscriptChange?.('RE-CALIBRATING 3D POLARIZATION & WEBGL PROJECTION...');
         setTimeout(() => {
           speakJARVIS(
-            'HUD realignment complete. Projection optics operating at maximum luminous efficiency.'
+            'Holographic realignment complete. 3D projection optics operating at 60 FPS.'
           );
         }, 1200);
       } else if (
@@ -151,7 +194,7 @@ export default function StitchCommandPanel({
         onTranscriptChange?.('RE-ROUTING ARC REACTOR FLUX...');
         setTimeout(() => {
           speakJARVIS(
-            'Power protocols engaged. Auxiliary arcs synchronized with the central core.'
+            'Power protocols engaged. Auxiliary arcs synchronized with the central 3D core.'
           );
         }, 1400);
       } else if (lower.includes('telemetry') || lower.includes('status')) {
@@ -161,7 +204,7 @@ export default function StitchCommandPanel({
       } else {
         speakJARVIS(`Understood, sir. Executing command directive for: ${cmd}.`);
       }
-    }, 900);
+    }, 800);
   };
 
   const handleMicClick = () => {
@@ -179,14 +222,13 @@ export default function StitchCommandPanel({
           onStateChange?.('LISTENING');
         }
       } else {
-        // Fallback simulation
         setIsListening(true);
         onStateChange?.('LISTENING');
         onTranscriptChange?.("Listening (simulated)... 'Run system diagnostics'");
         setTimeout(() => {
           setIsListening(false);
           handleExecute('Run full system diagnostic');
-        }, 2600);
+        }, 2400);
       }
     }
   };
@@ -205,57 +247,88 @@ export default function StitchCommandPanel({
     }
   };
 
-  // State-dependent badge styles matching Stitch
-  const getBadgeStyle = () => {
+  // State-dependent badge appearance matching Stitch
+  const getBadgeConfig = () => {
     switch (state) {
       case 'LISTENING':
-        return 'bg-cyan-900/80 border-cyan-300 text-white text-glow shadow-[0_0_15px_#00f3ff]';
+        return {
+          label: 'JARVIS: LISTENING... [AUDIO STREAM]',
+          style: 'bg-cyan-900/80 border-cyan-300 text-white shadow-[0_0_15px_#00f3ff]',
+          dot: 'bg-cyan-300 animate-ping',
+        };
       case 'PROCESSING':
-        return 'bg-teal-950/80 border-teal-300 text-teal-200 text-glow shadow-[0_0_20px_#00f3ff]';
+        return {
+          label: 'JARVIS: ANALYZING DIRECTIVE...',
+          style: 'bg-teal-950/80 border-teal-300 text-teal-200 shadow-[0_0_20px_#00f3ff]',
+          dot: 'bg-teal-300 animate-spin',
+        };
+      case 'RESPONDING':
+        return {
+          label: 'JARVIS: SYNTHESIZING RESPONSE...',
+          style: 'bg-cyan-950/90 border-cyan-300 text-cyan-100 shadow-[0_0_20px_#00f3ff]',
+          dot: 'bg-cyan-200 animate-pulse',
+        };
       case 'SPEAKING':
-        return 'bg-cyan-950/90 border-cyan-200 text-white text-glow shadow-[0_0_25px_#00f3ff]';
+        return {
+          label: 'JARVIS: TRANSMITTING AUDIO...',
+          style: 'bg-cyan-950/90 border-cyan-200 text-white shadow-[0_0_25px_#00f3ff]',
+          dot: 'bg-cyan-400 animate-ping',
+        };
       case 'EXECUTING':
-        return 'bg-blue-950/90 border-cyan-400 text-cyan-200 text-glow';
-      case 'SUCCESS':
-        return 'bg-emerald-950/80 border-cyan-300 text-cyan-100 text-glow shadow-[0_0_30px_#00f3ff]';
+        return {
+          label: 'JARVIS: ENGAGING PROTOCOLS...',
+          style: 'bg-blue-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_20px_rgba(0,180,216,0.8)]',
+          dot: 'bg-blue-400 animate-bounce',
+        };
+      case 'ERROR':
+        return {
+          label: 'JARVIS: SYSTEM FAULT DETECTED',
+          style: 'bg-red-950/90 border-red-500 text-red-100 shadow-[0_0_25px_#ff2a2a]',
+          dot: 'bg-red-500 animate-ping',
+        };
+      case 'DISCONNECTED':
+        return {
+          label: 'JARVIS: DISCONNECTED // BRAIN STANDBY ONLY',
+          style: 'bg-amber-950/90 border-amber-500 text-amber-200 shadow-[0_0_15px_#ff9e00]',
+          dot: 'bg-amber-500 animate-pulse',
+        };
       case 'IDLE':
       default:
-        return 'bg-cyan-950/60 border-cyan-400/40 text-cyan-300 text-glow';
+        return {
+          label: 'JARVIS: READY // AWAITING COMMAND',
+          style: 'bg-cyan-950/60 border-cyan-400/40 text-cyan-300',
+          dot: 'bg-cyan-400 animate-pulse',
+        };
     }
   };
 
-  const getBadgeLabel = () => {
-    switch (state) {
-      case 'LISTENING':
-        return 'JARVIS: LISTENING...';
-      case 'PROCESSING':
-        return 'JARVIS: ANALYZING DIRECTIVE...';
-      case 'SPEAKING':
-        return 'JARVIS: TRANSMITTING RESPONSE...';
-      case 'EXECUTING':
-        return 'JARVIS: ENGAGING PROTOCOLS...';
-      case 'SUCCESS':
-        return 'JARVIS: DIRECTIVE ACCOMPLISHED';
-      case 'IDLE':
-      default:
-        return 'JARVIS: READY // AWAITING COMMAND';
-    }
-  };
+  const badgeConfig = getBadgeConfig();
 
   return (
-    <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-lg flex flex-col items-center select-none">
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{
+        opacity: 1,
+        y: [0, -2.5, 0],
+      }}
+      transition={{
+        y: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
+        opacity: { duration: 0.6 },
+      }}
+      className="absolute bottom-8 left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-lg flex flex-col items-center select-none"
+    >
       {/* State Status & Speech Feedback Terminal */}
-      <div className="w-full text-center mb-2 px-4 py-2 bg-gradient-to-r from-transparent via-[#011422]/80 to-transparent border-y border-cyan-500/30 backdrop-blur-sm transition-all duration-300">
-        <div
-          className={`inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase border transition-all ${getBadgeStyle()}`}
+      <div className="w-full text-center mb-2 px-4 py-2 bg-gradient-to-r from-transparent via-[#011422]/85 to-transparent border-y border-cyan-500/30 backdrop-blur-sm transition-all duration-300">
+        <motion.div
+          key={state}
+          initial={{ scale: 0.95, opacity: 0.7 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.2 }}
+          className={`inline-flex items-center gap-2 px-3 py-0.5 mb-1 rounded-full text-[10px] tracking-[0.25em] hud-orbitron font-semibold uppercase border text-glow transition-all ${badgeConfig.style}`}
         >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              state === 'IDLE' ? 'bg-cyan-400 animate-pulse' : 'bg-cyan-300 animate-ping'
-            }`}
-          />
-          <span>{getBadgeLabel()}</span>
-        </div>
+          <span className={`w-2 h-2 rounded-full ${badgeConfig.dot}`} />
+          <span>{badgeConfig.label}</span>
+        </motion.div>
 
         {/* Live Speech Transcription / JARVIS Response Display */}
         <div className="min-h-[22px] text-xs tracking-wider text-cyan-200 font-mono transition-all duration-200">
@@ -316,7 +389,7 @@ export default function StitchCommandPanel({
         </div>
       </div>
 
-      {/* Quick Directive Shortcuts (Voice Simulator) */}
+      {/* Quick Directive Shortcuts (Voice Simulator & State Triggers) */}
       <div className="flex flex-wrap justify-center gap-2 mt-2.5">
         <button
           onClick={() => handleExecute('DIAGNOSTIC SCAN')}
@@ -342,7 +415,19 @@ export default function StitchCommandPanel({
         >
           "FULL TELEMETRY"
         </button>
+        <button
+          onClick={() => handleExecute('SIMULATE ERROR')}
+          className="px-2 py-0.5 text-[9px] tracking-widest text-red-400/80 hover:text-red-200 bg-red-950/30 hover:bg-red-900/50 border border-red-500/30 rounded transition-all cursor-pointer font-mono"
+        >
+          "TEST ERROR"
+        </button>
+        <button
+          onClick={() => handleExecute('CHECK BRAIN BOUNDARY')}
+          className="px-2 py-0.5 text-[9px] tracking-widest text-amber-400/80 hover:text-amber-200 bg-amber-950/30 hover:bg-amber-900/50 border border-amber-500/30 rounded transition-all cursor-pointer font-mono"
+        >
+          "CHECK BRAIN"
+        </button>
       </div>
-    </div>
+    </motion.div>
   );
 }
