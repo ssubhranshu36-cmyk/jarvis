@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { api } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { voiceManager } from '../services/voice/voiceManager';
+import { VOICE_STATE } from '../services/voice/voiceTypes';
 
 export default function StitchCommandPanel({
   state = 'IDLE',
@@ -9,228 +10,36 @@ export default function StitchCommandPanel({
   onTranscriptChange,
 }) {
   const [inputText, setInputText] = useState('');
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef(null);
 
-  // Initialize Web Speech Recognition if available
   useEffect(() => {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+    // Synchronize with voiceManager state & transcriptions
+    const unsubscribe = voiceManager.subscribe((event) => {
+      switch (event.type) {
+        case 'STATE_CHANGED':
+          onStateChange?.(event.state);
+          break;
+        case 'INTERIM_TRANSCRIPT':
+          onTranscriptChange?.(`"${event.transcript}..."`);
+          break;
+        case 'DIRECTIVE_PROCESSING':
+          onTranscriptChange?.(`PROCESSING DIRECTIVE: "${event.text}"`);
+          break;
+        default:
+          break;
+      }
+    });
 
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
+    return () => unsubscribe();
+  }, [onStateChange, onTranscriptChange]);
 
-      recognition.onstart = () => {
-        setIsListening(true);
-        onStateChange?.('LISTENING');
-        onTranscriptChange?.('Listening... speak directive now.');
-      };
-
-      recognition.onresult = (event) => {
-        let text = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          text += event.results[i][0].transcript;
-        }
-        onTranscriptChange?.(`"${text}"`);
-        if (event.results[0].isFinal) {
-          handleExecute(text);
-        }
-      };
-
-      recognition.onerror = (e) => {
-        setIsListening(false);
-        onStateChange?.('ERROR');
-        onTranscriptChange?.(`Speech detection error: ${e.error || 'Check microphone permission.'}`);
-        setTimeout(() => onStateChange?.('IDLE'), 3500);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-        if (state === 'LISTENING') {
-          onStateChange?.('IDLE');
-        }
-      };
-
-      recognitionRef.current = recognition;
-    }
-  }, [state, onStateChange, onTranscriptChange]);
-
-  // Synthetic JARVIS Voice Synthesizer
-  const speakJARVIS = (text, onComplete) => {
-    onStateChange?.('SPEAKING');
-    onTranscriptChange?.(`"${text}"`);
-
-    // In parallel, queue Windows SAPI speech via FastAPI backend
-    api.speakVoice(text).catch(() => {});
-
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.05;
-      utterance.pitch = 0.95;
-
-      const voices = window.speechSynthesis.getVoices();
-      const britishVoice = voices.find(
-        (v) =>
-          v.lang.includes('en-GB') ||
-          v.name.includes('UK') ||
-          v.name.includes('Daniel') ||
-          v.name.includes('Oliver')
-      );
-      if (britishVoice) utterance.voice = britishVoice;
-
-      utterance.onend = () => {
-        if (onComplete) onComplete();
-        else {
-          onStateChange?.('IDLE');
-        }
-      };
-
-      utterance.onerror = () => {
-        setTimeout(() => {
-          if (onComplete) onComplete();
-          else onStateChange?.('IDLE');
-        }, 2000);
-      };
-
-      window.speechSynthesis.speak(utterance);
-    } else {
-      setTimeout(() => {
-        if (onComplete) onComplete();
-        else onStateChange?.('IDLE');
-      }, 2500);
-    }
+  const handleMicClick = () => {
+    voiceManager.toggleMicrophone();
   };
 
   const handleExecute = (input) => {
     if (!input || !input.trim()) return;
-    const cmd = input.trim();
-    onStateChange?.('PROCESSING');
-    onTranscriptChange?.(`PROCESSING DIRECTIVE: "${cmd}"`);
-
-    const lower = cmd.toLowerCase();
-
-    // Check for error simulation or trigger
-    if (lower.includes('error') || lower.includes('fail') || lower.includes('fault')) {
-      setTimeout(() => {
-        onStateChange?.('ERROR');
-        onTranscriptChange?.('CRITICAL ALERT: System protocol failure simulated across sector 4.');
-        setTimeout(() => onStateChange?.('IDLE'), 3500);
-      }, 1000);
-      return;
-    }
-
-    // Check for disconnected state check
-    if (lower.includes('disconnect') || lower.includes('offline') || lower.includes('brain')) {
-      setTimeout(() => {
-        onStateChange?.('DISCONNECTED');
-        onTranscriptChange?.(
-          'BRAIN BOUNDARY STATUS: Empty integration boundary only. No AI brain is operating.'
-        );
-        setTimeout(() => onStateChange?.('IDLE'), 4000);
-      }, 900);
-      return;
-    }
-
-    // Execute real Windows command if matched
-    if (lower.includes('calc') || lower.includes('calculator')) {
-      onStateChange?.('EXECUTING');
-      api.executeCommand('calculator', 'system_app')
-        .then(() => {
-          onStateChange?.('RESPONDING');
-          speakJARVIS('Windows Calculator initiated, sir.');
-        })
-        .catch((err) => {
-          onStateChange?.('ERROR');
-          onTranscriptChange?.(`Execution error: ${err.message}`);
-          setTimeout(() => onStateChange?.('IDLE'), 3500);
-        });
-      return;
-    }
-
-    if (lower.includes('notepad')) {
-      onStateChange?.('EXECUTING');
-      api.executeCommand('notepad', 'system_app')
-        .then(() => {
-          onStateChange?.('RESPONDING');
-          speakJARVIS('Notepad process dispatched successfully.');
-        })
-        .catch((err) => {
-          onStateChange?.('ERROR');
-          onTranscriptChange?.(`Execution error: ${err.message}`);
-          setTimeout(() => onStateChange?.('IDLE'), 3500);
-        });
-      return;
-    }
-
-    // Directives processing
-    setTimeout(() => {
-      onStateChange?.('RESPONDING');
-      if (lower.includes('diagnostic') || lower.includes('scan')) {
-        onStateChange?.('EXECUTING');
-        onTranscriptChange?.('EXECUTING SYSTEM DIAGNOSTICS ACROSS 3D HOLOGRAPHIC NODES...');
-        setTimeout(() => {
-          speakJARVIS(
-            'Diagnostics nominal, sir. All WebGL concentric rings and particle systems calibrated to zero point zero one percent.'
-          );
-        }, 1400);
-      } else if (lower.includes('hud') || lower.includes('calibrate')) {
-        onStateChange?.('EXECUTING');
-        onTranscriptChange?.('RE-CALIBRATING 3D POLARIZATION & WEBGL PROJECTION...');
-        setTimeout(() => {
-          speakJARVIS(
-            'Holographic realignment complete. 3D projection optics operating at 60 FPS.'
-          );
-        }, 1200);
-      } else if (
-        lower.includes('power') ||
-        lower.includes('protocol') ||
-        lower.includes('shields')
-      ) {
-        onStateChange?.('EXECUTING');
-        onTranscriptChange?.('RE-ROUTING ARC REACTOR FLUX...');
-        setTimeout(() => {
-          speakJARVIS(
-            'Power protocols engaged. Auxiliary arcs synchronized with the central 3D core.'
-          );
-        }, 1400);
-      } else if (lower.includes('telemetry') || lower.includes('status')) {
-        speakJARVIS(
-          'Full telemetry active. Global positioning locked, neural latency is under two milliseconds.'
-        );
-      } else {
-        speakJARVIS(`Understood, sir. Executing command directive for: ${cmd}.`);
-      }
-    }, 800);
-  };
-
-  const handleMicClick = () => {
-    if (isListening) {
-      if (recognitionRef.current) recognitionRef.current.stop();
-      setIsListening(false);
-      onStateChange?.('IDLE');
-    } else {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.start();
-        } catch {
-          recognitionRef.current.stop();
-          setIsListening(true);
-          onStateChange?.('LISTENING');
-        }
-      } else {
-        setIsListening(true);
-        onStateChange?.('LISTENING');
-        onTranscriptChange?.("Listening (simulated)... 'Run system diagnostics'");
-        setTimeout(() => {
-          setIsListening(false);
-          handleExecute('Run full system diagnostic');
-        }, 2400);
-      }
-    }
+    const clean = input.trim();
+    voiceManager.handleFinalDirective(clean);
   };
 
   const handleKeyDown = (e) => {
@@ -246,6 +55,8 @@ export default function StitchCommandPanel({
       setInputText('');
     }
   };
+
+  const isListening = state === VOICE_STATE.LISTENING;
 
   // State-dependent badge appearance matching Stitch
   const getBadgeConfig = () => {
@@ -343,15 +154,27 @@ export default function StitchCommandPanel({
         <button
           onClick={handleMicClick}
           aria-label="Toggle Microphone Input"
-          className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-b from-[#021c2e] to-[#010e18] border border-cyan-400/60 hover:border-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.35)] hover:shadow-[0_0_25px_rgba(0,243,255,0.7)] transition-all duration-300 active:scale-95 cursor-pointer"
+          className={`group relative flex items-center justify-center w-14 h-14 rounded-full border transition-all duration-300 active:scale-95 cursor-pointer ${
+            isListening
+              ? 'bg-gradient-to-b from-cyan-900 to-cyan-950 border-cyan-300 shadow-[0_0_30px_#00f3ff]'
+              : 'bg-gradient-to-b from-[#021c2e] to-[#010e18] border-cyan-400/60 hover:border-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.35)] hover:shadow-[0_0_25px_rgba(0,243,255,0.7)]'
+          }`}
         >
           {/* Rotating Micro Reticle around button */}
-          <div className="absolute inset-0.5 rounded-full border border-dashed border-cyan-400/40 group-hover:rotate-180 transition-transform duration-1000" />
+          <div
+            className={`absolute inset-0.5 rounded-full border border-dashed border-cyan-400/40 ${
+              isListening ? 'animate-spin' : 'group-hover:rotate-180'
+            } transition-transform duration-1000`}
+          />
           <div className="absolute -inset-1 rounded-full border border-cyan-500/20 animate-ping pointer-events-none group-hover:border-cyan-400/50" />
 
           {/* Microphone Icon */}
           <svg
-            className="w-6 h-6 text-cyan-300 drop-shadow-[0_0_8px_#00f3ff] transition-transform group-hover:scale-110"
+            className={`w-6 h-6 transition-transform group-hover:scale-110 ${
+              isListening
+                ? 'text-white drop-shadow-[0_0_10px_#00f3ff]'
+                : 'text-cyan-300 drop-shadow-[0_0_8px_#00f3ff]'
+            }`}
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
@@ -389,7 +212,7 @@ export default function StitchCommandPanel({
         </div>
       </div>
 
-      {/* Quick Directive Shortcuts (Voice Simulator & State Triggers) */}
+      {/* Quick Directive Shortcuts */}
       <div className="flex flex-wrap justify-center gap-2 mt-2.5">
         <button
           onClick={() => handleExecute('DIAGNOSTIC SCAN')}
@@ -414,18 +237,6 @@ export default function StitchCommandPanel({
           className="px-2 py-0.5 text-[9px] tracking-widest text-cyan-400/80 hover:text-cyan-200 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-500/30 rounded transition-all cursor-pointer font-mono"
         >
           "FULL TELEMETRY"
-        </button>
-        <button
-          onClick={() => handleExecute('SIMULATE ERROR')}
-          className="px-2 py-0.5 text-[9px] tracking-widest text-red-400/80 hover:text-red-200 bg-red-950/30 hover:bg-red-900/50 border border-red-500/30 rounded transition-all cursor-pointer font-mono"
-        >
-          "TEST ERROR"
-        </button>
-        <button
-          onClick={() => handleExecute('CHECK BRAIN BOUNDARY')}
-          className="px-2 py-0.5 text-[9px] tracking-widest text-amber-400/80 hover:text-amber-200 bg-amber-950/30 hover:bg-amber-900/50 border border-amber-500/30 rounded transition-all cursor-pointer font-mono"
-        >
-          "CHECK BRAIN"
         </button>
       </div>
     </motion.div>
