@@ -18,6 +18,7 @@ from backend.modules.command_executor import command_executor
 from backend.modules.execution_engine import execution_engine
 from backend.modules.local_storage import local_storage
 from backend.adapters.brain_adapter import brain_adapter
+from backend.core.startup_checks import run_startup_checks
 
 # Initialize FastAPI App
 app = FastAPI(
@@ -57,6 +58,10 @@ class SpeakRequest(BaseModel):
     text: str
     rate: Optional[int] = None
     volume: Optional[int] = None
+
+class TranscriptAnalyzeRequest(BaseModel):
+    transcript: str
+    language: str = "en-US"
 
 class StorageSetRequest(BaseModel):
     key: str
@@ -108,12 +113,15 @@ def get_health():
     except Exception:
         storage_ok = False
 
+    v_stat = voice_service.get_status()
+    speech_ok = v_stat.get("speech_intelligence_status") == "ONLINE"
+
     return {
         "status": "HEALTHY",
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "modules": {
             "system_monitoring": "ONLINE" if telemetry.get("status") == "ONLINE" else "DEGRADED",
-            "voice_services": "ONLINE",
+            "voice_services": "ONLINE" if speech_ok else "DEGRADED",
             "command_execution": "ENABLED" if settings.ENABLE_SYSTEM_EXECUTION else "DISABLED",
             "local_storage": "ONLINE" if storage_ok else "OFFLINE",
             "brain_adapter_boundary": "INITIALIZED (BOUNDARY ONLY)"
@@ -129,10 +137,11 @@ def get_health():
 @app.get("/api/diagnostics")
 def get_diagnostics():
     """
-    Returns telemetry diagnostics and recent structured log records.
+    Returns telemetry diagnostics, startup validation checks, and recent structured log records.
     """
     return {
         "telemetry": system_monitor.get_telemetry_snapshot(),
+        "startup_validation": run_startup_checks(voice_service),
         "recent_logs": get_diagnostics_logs(),
         "storage_db": settings.STORAGE_DB_PATH,
         "environment": settings.JARVIS_ENV
@@ -242,6 +251,16 @@ def speak_endpoint(req: SpeakRequest):
 @app.get("/api/voice/status")
 def get_voice_status():
     return voice_service.get_status()
+
+@app.get("/api/voice/intelligence")
+def get_voice_intelligence():
+    if voice_service.intelligence is None:
+        return voice_service.get_status()["speech_intelligence"]
+    return voice_service.intelligence.get_capabilities()
+
+@app.post("/api/voice/classify")
+def classify_voice_transcript(req: TranscriptAnalyzeRequest):
+    return voice_service.analyze_transcript(req.transcript, language=req.language)
 
 # --- Module: Local Storage ---
 @app.get("/api/storage")

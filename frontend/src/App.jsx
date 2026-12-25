@@ -13,6 +13,15 @@ import SettingsView from './components/views/SettingsView';
 import SystemMonitorView from './components/SystemMonitorView';
 import CommandConsoleView from './components/CommandConsoleView';
 
+// Dedicated studios for JARVIS-BRAIN environment
+import DatasetStudioView from './components/views/DatasetStudioView';
+import TokenizerStudioView from './components/views/TokenizerStudioView';
+import ModelStudioView from './components/views/ModelStudioView';
+import TrainingStudioView from './components/views/TrainingStudioView';
+import EvaluationStudioView from './components/views/EvaluationStudioView';
+import CheckpointStudioView from './components/views/CheckpointStudioView';
+import ExperimentStudioView from './components/views/ExperimentStudioView';
+
 import { wsService } from './services/websocket';
 import { api } from './services/api';
 
@@ -121,7 +130,7 @@ export default function App() {
 
   return (
     <div className="relative w-screen h-screen overflow-hidden flex flex-col select-none bg-[#01060b]">
-      {/* Ambient Visual Layers: CRT Scanlines, Grid Vignette */}
+      {/* Ambient Visual Layers: CRT Scanlines, Grid Vignette, Volumetric Light Beams */}
       <StitchBackground />
 
       {/* ======================================================== */}
@@ -244,6 +253,14 @@ export default function App() {
                 onToggleNightMode={() => setNightMode(!nightMode)}
               />
             )}
+
+            {activeTab === 'datasets' && <DatasetStudioView />}
+            {activeTab === 'tokenizer' && <TokenizerStudioView />}
+            {activeTab === 'model' && <ModelStudioView />}
+            {activeTab === 'training' && <TrainingStudioView />}
+            {activeTab === 'evaluation' && <EvaluationStudioView />}
+            {activeTab === 'checkpoints' && <CheckpointStudioView />}
+            {activeTab === 'experiments' && <ExperimentStudioView />}
           </main>
         </div>
       )}

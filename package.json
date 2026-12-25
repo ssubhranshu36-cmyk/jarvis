@@ -1,0 +1,12 @@
+{
+  "name": "jarvis-workspace",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Root workspace launcher for JARVIS frontend and FastAPI backend",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173",
+    "dev:backend": "python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000",
+    "build": "npm --prefix frontend run build"
+  }
+}

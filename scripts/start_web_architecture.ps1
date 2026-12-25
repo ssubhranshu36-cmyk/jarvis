@@ -5,9 +5,13 @@ Write-Host "=========================================================="
 Write-Host "   JARVIS MK-VII WEB-FIRST SYSTEM INITIALIZATION          "
 Write-Host "=========================================================="
 
-$pythonExe = 'C:\JARVIS\.venv\Scripts\python.exe'
-$nodeDir = 'c:\Users\MSI PC\jarvis\.tools\node'
-$rootDir = 'c:\Users\MSI PC\jarvis'
+$rootDir = Split-Path -Parent $PSScriptRoot
+$venv312 = Join-Path $rootDir '.venv312\Scripts\python.exe'
+$venvFallback = Join-Path $rootDir '.venv\Scripts\python.exe'
+$pythonExe = if (Test-Path $venv312) { $venv312 } elseif (Test-Path $venvFallback) { $venvFallback } else { 'python' }
+$nodeDir = Join-Path $rootDir '.tools\node'
+if (Test-Path $nodeDir) { $env:PATH = "$nodeDir;" + $env:PATH }
+$npmCmd = if (Test-Path (Join-Path $nodeDir 'npm.cmd')) { Join-Path $nodeDir 'npm.cmd' } else { 'npm.cmd' }
 $frontendDir = Join-Path $rootDir 'frontend'
 
 # 1. Start Python FastAPI Backend on Port 8000
@@ -44,6 +48,5 @@ try {
 
 # 3. Start Vite Dev Server on Port 5173
 Write-Host "`n[2/2] Launching React + Vite Frontend on port 5173..."
-$env:PATH = "$nodeDir;" + $env:PATH
 Set-Location $frontendDir
-& "$nodeDir\npm.cmd" run dev -- --host 127.0.0.1 --port 5173
+& $npmCmd run dev -- --host 127.0.0.1 --port 5173

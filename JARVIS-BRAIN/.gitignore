@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyTorch & checkpoints
+*.pt
+*.pth
+*.bin
+*.safetensors
+checkpoints/step-*
+
+# Virtual environment
+.venv/
+env/
+venv/
+ENV/
+
+# Logs & temp
+logs/*.log
+experiments/*/run_temp*
+*.sqlite
+*.db
+
+# Frontend build
+dashboard/frontend/dist/
+dashboard/frontend/node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db

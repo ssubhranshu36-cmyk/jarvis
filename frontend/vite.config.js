@@ -11,6 +11,11 @@ export default defineConfig({
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
+      '/brain-api': {
+        target: 'http://127.0.0.1:8501',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/brain-api/, '/api'),
+      },
       '/ws': {
         target: 'ws://127.0.0.1:8000',
         ws: true,

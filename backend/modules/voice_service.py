@@ -5,17 +5,28 @@ from typing import Dict, Any, Optional
 from backend.core.config import settings
 from backend.core.logger import logger
 from backend.core.errors import VoiceServiceError
+from backend.speech.intelligence import SpeechIntelligencePipeline
 
 class VoiceService:
     """
     Modular Voice Service for JARVIS.
-    Controls Text-to-Speech (TTS) via Windows SAPI and tracks vocal matrix state.
+    Controls Text-to-Speech (TTS) via Windows SAPI, tracks vocal matrix state,
+    and connects the modular Speech Intelligence / KWS pipeline.
     """
     def __init__(self):
         self.is_speaking = False
         self.current_state = "STANDBY"
         self.rate = settings.VOICE_RATE
         self.volume = settings.VOICE_VOLUME
+        self.intelligence: Optional[SpeechIntelligencePipeline] = None
+        self.intelligence_error: Optional[str] = None
+        try:
+            self.intelligence = SpeechIntelligencePipeline(
+                checkpoint_path=settings.SPEECH_KWS_CHECKPOINT
+            )
+        except Exception as exc:
+            self.intelligence_error = str(exc)
+            logger.error(f"Speech intelligence initialization degraded: {exc}")
 
     def speak(self, text: str, rate: Optional[int] = None, volume: Optional[int] = None) -> Dict[str, Any]:
         """
@@ -69,12 +80,36 @@ class VoiceService:
         }
 
     def get_status(self) -> Dict[str, Any]:
+        caps = (
+            self.intelligence.get_capabilities()
+            if self.intelligence is not None
+            else {"error": self.intelligence_error, "kws_model_loaded": False}
+        )
         return {
             "is_speaking": self.is_speaking,
             "state": self.current_state,
             "rate": self.rate,
             "volume": self.volume,
-            "engine": "Windows SAPI 5.4 / System.Speech"
+            "engine": "Windows SAPI 5.4 / System.Speech",
+            "speech_intelligence_status": "ONLINE" if self.intelligence is not None else "DEGRADED",
+            "speech_intelligence_error": self.intelligence_error,
+            "speech_intelligence": caps,
         }
+
+    def analyze_transcript(self, transcript: str, language: str = "en-US") -> Dict[str, Any]:
+        """Routes a recognized client transcript through wake-word and intent analysis."""
+        if self.intelligence is None:
+            raise VoiceServiceError(
+                f"Speech intelligence unavailable: {self.intelligence_error or 'not initialized'}"
+            )
+        return self.intelligence.process_transcript(transcript, language=language)
+
+    def analyze_audio_command(self, wav_bytes: bytes, language: str = "en-US") -> Dict[str, Any]:
+        """Analyzes 16 kHz WAV audio for English keyword spotting or multilingual STT routing."""
+        if self.intelligence is None:
+            raise VoiceServiceError(
+                f"Speech intelligence unavailable: {self.intelligence_error or 'not initialized'}"
+            )
+        return self.intelligence.process_audio_command(wav_bytes, language=language)
 
 voice_service = VoiceService()

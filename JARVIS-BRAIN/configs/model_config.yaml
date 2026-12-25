@@ -1,0 +1,40 @@
+# ==============================================================================
+# JARVIS-BRAIN: Transformer Language Model Architecture Configuration
+# Designed for developing a modern autoregressive decoder-only Transformer from scratch.
+# ==============================================================================
+
+model_name: "JARVIS-Core-7B-v1"
+model_type: "decoder_only_transformer"
+version: "1.0.0"
+
+# Architecture Dimensions
+vocab_size: 32000
+hidden_size: 4096
+intermediate_size: 11008  # SwiGLU intermediate dimension (~8/3 * hidden_size)
+num_layers: 32
+num_hidden_layers: 32
+num_attention_heads: 32
+num_key_value_heads: 8    # Grouped-Query Attention (GQA) with 4:1 ratio
+
+# Positional Embeddings
+max_position_embeddings: 4096
+position_embedding_type: "rotary"  # RoPE (Rotary Position Embeddings)
+rope_theta: 10000.0
+rope_scaling: null
+
+# Normalization & Activations
+hidden_act: "silu"        # SwiGLU gated activation
+rms_norm_eps: 1e-6
+tie_word_embeddings: false
+
+# Regularization & Dropout
+attention_dropout: 0.0
+embedding_dropout: 0.0
+residual_dropout: 0.0
+
+# Initialization
+initializer_range: 0.02
+
+# Hardware Optimization
+use_cache: true
+torch_dtype: "bfloat16"

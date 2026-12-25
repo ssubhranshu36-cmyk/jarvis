@@ -1,6 +1,11 @@
-$p = Start-Process -FilePath "C:\JARVIS\.venv\Scripts\python.exe" `
+$rootDir = Split-Path -Parent $PSScriptRoot
+$venv312 = Join-Path $rootDir '.venv312\Scripts\python.exe'
+$venvFallback = Join-Path $rootDir '.venv\Scripts\python.exe'
+$pythonExe = if (Test-Path $venv312) { $venv312 } elseif (Test-Path $venvFallback) { $venvFallback } else { 'python' }
+
+$p = Start-Process -FilePath $pythonExe `
     -ArgumentList "-m uvicorn backend.app:app --host 127.0.0.1 --port 8000" `
-    -WorkingDirectory "c:\Users\MSI PC\jarvis" -PassThru
+    -WorkingDirectory $rootDir -PassThru
 
 # Wait up to 10 seconds for backend to start listening on port 8000
 $portReady = $false
@@ -20,7 +25,7 @@ if (-not $portReady) {
 }
 
 try {
-    & "C:\JARVIS\.venv\Scripts\python.exe" "c:\Users\MSI PC\jarvis\backend\tests\test_api_integration.py"
+    & $pythonExe (Join-Path $rootDir 'backend\tests\test_api_integration.py')
 } finally {
     if ($p -and -not $p.HasExited) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

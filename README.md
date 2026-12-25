@@ -437,3 +437,18 @@ Your feedback, ideas and suggestions can help shape the future of JARVIS.
 &#x20; Building the future of personal AI assistance.
 \</p>
 >>>>>>> 9587f1f7020e1168d6a6d5fd275ad18d2ef76edd
+
+---
+
+## Python 3.12 Backend Environment Setup & Troubleshooting
+
+For reproducible Windows setup using the isolated Python 3.12 virtual environment (`.venv312`), pinned dependencies ([requirements.txt](requirements.txt)), startup diagnostics (`python -m backend.core.startup_checks`), and troubleshooting of `datasets` namespace shadowing, see [docs/BACKEND_SETUP_AND_TROUBLESHOOTING.md](docs/BACKEND_SETUP_AND_TROUBLESHOOTING.md).
+
+Quick start from repository root:
+
+```powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\python.exe -m pip install --default-timeout=300 --retries 10 -r requirements.txt
+.\.venv312\Scripts\python.exe -m backend.core.startup_checks
+.\scripts\run_web_backend.ps1
+```

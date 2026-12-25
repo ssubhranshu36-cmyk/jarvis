@@ -1,0 +1,38 @@
+# ==============================================================================
+# JARVIS-BRAIN: Tokenizer Configuration
+# Governs subword tokenizer type, vocabulary boundaries, and special tokens.
+# ==============================================================================
+
+tokenizer_type: "BPE"     # Byte-Pair Encoding
+model_type: "BPE"
+version: "1.0.0"
+
+# Vocabulary Parameters
+vocab_size: 32000
+target_vocab_size: 32000
+min_frequency: 2
+byte_fallback: true
+lowercase: false
+
+# Special Tokens Specification
+special_tokens:
+  pad_token: "<pad>"
+  unk_token: "<unk>"
+  bos_token: "<s>"
+  eos_token: "</s>"
+  mask_token: "<mask >"
+  system_token: "<jarvis_system>"
+  user_token: "<user>"
+  assistant_token: "<assistant>"
+  thought_token: "<thought>"
+
+special_token_ids:
+  "<pad>": 0
+  "<unk>": 1
+  "<s>": 2
+  "</s>": 3
+  "<mask >": 4
+  "<jarvis_system>": 5
+  "<user>": 6
+  "<assistant>": 7
+  "<thought>": 8
